@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"os"
-	"sync"
 
 	"github.com/joho/godotenv"
 )
@@ -108,18 +107,4 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
-}
-
-var config *Config
-var once sync.Once
-
-func GetConfig() *Config {
-	once.Do(func() {
-		var err error
-		config, err = Load()
-		if err != nil {
-			panic(err)
-		}
-	})
-	return config
 }

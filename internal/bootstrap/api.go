@@ -29,6 +29,12 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		return nil, nil, sqlErr
 	}
 
+	err := postgres.Migrate(conn)
+	if err != nil {
+		sqlDB.Close()
+		return nil, nil, err
+	}
+
 	redisClient, redisErr := redis.NewClient(
 		config.Redis.Host,
 		config.Redis.Port,

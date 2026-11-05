@@ -2,8 +2,8 @@ package model
 
 type UserModel struct {
 	BaseModel
-	Email    string `gorm:"type:varchar(256);not null" json:"email"`
-	Username string `gorm:"type:varchar(256);unique;not null" json:"username"`
+	Email    string `gorm:"type:varchar(256);not null;uniqueIndex:idx_email_active,where:deleted_at IS NULL" json:"email"`
+	Username string `gorm:"type:varchar(256);not null;uniqueIndex:idx_username_active,where:deleted_at IS NULL" json:"username"`
 	Password string `gorm:"type:varchar(256);not null" json:"password"`
 }
 

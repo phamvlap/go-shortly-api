@@ -1,0 +1,38 @@
+package mapper
+
+import (
+	"github.com/phamvlap/shortly-api/internal/domain/user"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
+)
+
+func ToUseModel(entity *user.User) *model.UserModel {
+	if entity == nil {
+		return nil
+	}
+
+	return &model.UserModel{
+		BaseModel: model.BaseModel{
+			ID:        entity.ID,
+			CreatedAt: entity.CreatedAt,
+			UpdatedAt: entity.UpdatedAt,
+		},
+		Email:    entity.Email,
+		Username: entity.Username,
+		Password: entity.Password,
+	}
+}
+
+func ToUserEntity(model *model.UserModel) *user.User {
+	if model == nil {
+		return nil
+	}
+
+	return &user.User{
+		ID:        model.ID,
+		Email:     model.Email,
+		Username:  model.Username,
+		Password:  model.Password,
+		CreatedAt: model.CreatedAt,
+		UpdatedAt: model.UpdatedAt,
+	}
+}

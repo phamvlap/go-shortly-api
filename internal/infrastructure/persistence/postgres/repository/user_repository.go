@@ -1,0 +1,49 @@
+package repository
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/phamvlap/shortly-api/internal/domain/user"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
+	"gorm.io/gorm"
+)
+
+type UserRepository struct {
+	db *gorm.DB
+}
+
+func NewUserRepository(db *gorm.DB) *UserRepository {
+	return &UserRepository{db: db}
+}
+
+func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
+	userModel := mapper.ToUseModel(entity)
+	err := gorm.G[model.UserModel](r.db).Create(ctx, userModel)
+
+	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if pgErr.ConstraintName == "idx_email_active" {
+				return user.ErrEmailAlreadyExists
+
+			} else if pgErr.ConstraintName == "idx_username_active" {
+				return user.ErrUsernameAlreadyExists
+			}
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (r *UserRepository) ExistsByEmail(ctx context.Context, email string) (bool, error) {
+	count, err := gorm.G[model.UserModel](r.db).Where("email = ?", email).Count(ctx, "id")
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}

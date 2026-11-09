@@ -2,19 +2,33 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
+	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/router"
 )
 
-func NewServer(healthHandler *handler.HealthHandler) *fiber.App {
-	app := fiber.New()
+func NewServer(healthHandler *handler.HealthHandler, authHandler *handler.AuthHandler) *fiber.App {
+	app := fiber.New(
+		fiber.Config{
+			ErrorHandler: middleware.ErrorHandler,
+		},
+	)
 
 	app.Use(logger.New())
+	app.Use(
+		cors.New(cors.Config{
+			AllowOrigins: []string{"*"},
+			AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
+			AllowHeaders: []string{"Origin", "Content-Type", "Accept", "Authorization"},
+		}),
+	)
 
 	// Register routes
 	router.Register(app, router.Dependencies{
 		HealthHandler: healthHandler,
+		AuthHandler:   authHandler,
 	})
 
 	return app

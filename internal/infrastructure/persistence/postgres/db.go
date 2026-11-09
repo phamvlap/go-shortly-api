@@ -8,7 +8,7 @@ import (
 )
 
 func constructPostgresDSN(host string, port string, user string, password string, dbname string, sslmode string) string {
-	return "host=" + host + " port=" + port + " user=" + user + " password=" + password + " dbname=" + dbname + " sslmode=" + sslmode
+	return "host=" + host + " port=" + port + " user=" + user + " password=" + password + " dbname=" + dbname + " sslmode=" + sslmode + " search_path=public"
 }
 
 func NewConnection(host string, port string, user string, password string, dbname string, sslmode string) (*gorm.DB, error) {
@@ -16,7 +16,9 @@ func NewConnection(host string, port string, user string, password string, dbnam
 
 	db, err := gorm.Open(
 		postgres.Open(dsn),
-		&gorm.Config{},
+		&gorm.Config{
+			TranslateError: true,
+		},
 	)
 	if err != nil {
 		return nil, err

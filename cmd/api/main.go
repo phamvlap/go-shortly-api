@@ -5,8 +5,22 @@ import (
 
 	"github.com/phamvlap/shortly-api/internal/bootstrap"
 	"github.com/phamvlap/shortly-api/internal/config"
+
+	_ "github.com/phamvlap/shortly-api/cmd/api/docs" // Import the generated Swagger docs
 )
 
+// @title Shortly API
+// @version 1.0
+// @description This is a simple API for the Shortly application.
+// @termsOfService http://swagger.io/terms/
+
+// @host localhost:8080
+// @BasePath /
+
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and then your JWT token. Example: "Bearer <token>"
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)

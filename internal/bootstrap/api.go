@@ -4,9 +4,12 @@ import (
 	"context"
 
 	"github.com/gofiber/fiber/v3"
+	appAuth "github.com/phamvlap/shortly-api/internal/application/auth"
 	"github.com/phamvlap/shortly-api/internal/config"
+	infraAuth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/cache/redis"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/repository"
 	"github.com/phamvlap/shortly-api/internal/transport/http"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
 )
@@ -59,7 +62,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		},
 	)
 
-	app := http.NewServer(healthHandler)
+	userRepository := repository.NewUserRepository(conn)
+	passwordHasher := infraAuth.NewBcryptHasher()
+	registerUseCase := appAuth.NewRegisterUseCase(userRepository, passwordHasher)
+
+	authHandler := handler.NewAuthHandler(registerUseCase)
+
+	app := http.NewServer(healthHandler, authHandler)
 
 	cleanup := func() {
 		redisClient.Close()

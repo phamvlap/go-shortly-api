@@ -3,16 +3,28 @@ package router
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
+
+	swaggo "github.com/gofiber/contrib/v3/swaggo"
 )
 
 type Dependencies struct {
 	HealthHandler *handler.HealthHandler
+	AuthHandler   *handler.AuthHandler
 }
 
 func Register(app *fiber.App, deps Dependencies) {
+	app.Get("/swagger/*", swaggo.HandlerDefault)
+
 	healthRouter := app.Group("/health")
 
 	healthRouter.Get("/", deps.HealthHandler.Health)
 	healthRouter.Get("/live", deps.HealthHandler.Live)
 	healthRouter.Get("/ready", deps.HealthHandler.Ready)
+
+	v1Router := app.Group("/api/v1")
+
+	authRouter := v1Router.Group("/auth")
+	authRouter.Post("/register", deps.AuthHandler.Register)
+
+	_ = v1Router
 }

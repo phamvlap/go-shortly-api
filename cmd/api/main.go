@@ -6,6 +6,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/bootstrap"
 	"github.com/phamvlap/shortly-api/internal/config"
 
+	_ "ariga.io/atlas-provider-gorm/gormschema"      // Import the GORM Atlas provider
 	_ "github.com/phamvlap/shortly-api/cmd/api/docs" // Import the generated Swagger docs
 )
 

@@ -1,2 +1,3 @@
-h1:Gzci488DKd49BzCc3m9J1AfK2sLw8xggKgVAikplHLE=
+h1:K8Xwm+gqPYv+OjiS+XZQuEB5HogFqJ1CvGXZ/HdyBHg=
 20261111163108_create_users_table.sql h1:5pOjlbKSm2xJPtIcEMfQU4iCsbCb1G3hOCnDS4gesk8=
+20261112133139_add_is_superuser_and_email_veried_at_in_users.sql h1:LhINKPHmOdCN8K7m2PRdnn/nTeHCNHXNIszhqxu0sro=

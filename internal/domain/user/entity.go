@@ -15,12 +15,14 @@ var (
 )
 
 type User struct {
-	ID        uuid.UUID `json:"id"`
-	Email     string    `json:"email"`
-	Username  string    `json:"username"`
-	Password  string    `json:"password"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID              uuid.UUID  `json:"id"`
+	Email           string     `json:"email"`
+	Username        string     `json:"username"`
+	Password        string     `json:"password"`
+	IsSuperUser     bool       `json:"is_superuser"`
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func NewUser(email string, username string, password string) (*User, error) {
@@ -41,11 +43,13 @@ func NewUser(email string, username string, password string) (*User, error) {
 
 	now := time.Now().UTC()
 	return &User{
-		ID:        uuid.New(),
-		Email:     email,
-		Username:  username,
-		Password:  password,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:              uuid.New(),
+		Email:           email,
+		Username:        username,
+		Password:        password,
+		IsSuperUser:     false,
+		EmailVerifiedAt: nil,
+		CreatedAt:       now,
+		UpdatedAt:       now,
 	}, nil
 }

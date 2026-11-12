@@ -8,13 +8,45 @@ import (
 )
 
 type AuthHandler struct {
-	registerUseCase *auth.RegisterUseCase
+	getStartedUseCase *auth.GetStartedUseCase
+	registerUseCase   *auth.RegisterUseCase
 }
 
-func NewAuthHandler(registerUseCase *auth.RegisterUseCase) *AuthHandler {
+func NewAuthHandler(getStartedUseCase *auth.GetStartedUseCase, registerUseCase *auth.RegisterUseCase) *AuthHandler {
 	return &AuthHandler{
-		registerUseCase: registerUseCase,
+		getStartedUseCase: getStartedUseCase,
+		registerUseCase:   registerUseCase,
 	}
+}
+
+// GetStarted godoc
+//
+// @Summary Get started with the application
+// @Description Get started with the application by providing an email address
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param getStartedRequest body request.GetStartedRequest true "Get Started Request"
+// @Success 200 {object} response.GetStartedResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/auth/get-started [post]
+func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
+	body := new(request.GetStartedRequest)
+
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	user, err := h.getStartedUseCase.Execute(c.Context(), auth.GetStartedInput{
+		Email: body.Email,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.ToGetStartedResponse(body.Email, user))
 }
 
 // Register godoc

@@ -16,9 +16,11 @@ func ToUseModel(entity *user.User) *model.UserModel {
 			CreatedAt: entity.CreatedAt,
 			UpdatedAt: entity.UpdatedAt,
 		},
-		Email:    entity.Email,
-		Username: entity.Username,
-		Password: entity.Password,
+		Email:           entity.Email,
+		Username:        entity.Username,
+		Password:        entity.Password,
+		IsSuperUser:     entity.IsSuperUser,
+		EmailVerifiedAt: entity.EmailVerifiedAt,
 	}
 }
 
@@ -28,11 +30,13 @@ func ToUserEntity(model *model.UserModel) *user.User {
 	}
 
 	return &user.User{
-		ID:        model.ID,
-		Email:     model.Email,
-		Username:  model.Username,
-		Password:  model.Password,
-		CreatedAt: model.CreatedAt,
-		UpdatedAt: model.UpdatedAt,
+		ID:              model.ID,
+		Email:           model.Email,
+		Username:        model.Username,
+		Password:        model.Password,
+		IsSuperUser:     model.IsSuperUser,
+		EmailVerifiedAt: model.EmailVerifiedAt,
+		CreatedAt:       model.CreatedAt,
+		UpdatedAt:       model.UpdatedAt,
 	}
 }

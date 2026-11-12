@@ -58,9 +58,11 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 
 	userRepository := repository.NewUserRepository(conn)
 	passwordHasher := infraAuth.NewBcryptHasher()
+
+	getStartedUseCase := appAuth.NewGetStartedUseCase(userRepository)
 	registerUseCase := appAuth.NewRegisterUseCase(userRepository, passwordHasher)
 
-	authHandler := handler.NewAuthHandler(registerUseCase)
+	authHandler := handler.NewAuthHandler(getStartedUseCase, registerUseCase)
 
 	app := http.NewServer(healthHandler, authHandler)
 

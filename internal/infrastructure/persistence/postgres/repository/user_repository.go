@@ -47,3 +47,14 @@ func (r *UserRepository) ExistsByEmail(ctx context.Context, email string) (bool,
 	}
 	return count > 0, nil
 }
+
+func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.User, error) {
+	userModel, err := gorm.G[model.UserModel](r.db).Where("email = ?", email).First(ctx)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, user.ErrUserNotFound
+		}
+		return nil, err
+	}
+	return mapper.ToUserEntity(&userModel), nil
+}

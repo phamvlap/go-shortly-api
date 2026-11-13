@@ -1,3 +1,4 @@
-h1:K8Xwm+gqPYv+OjiS+XZQuEB5HogFqJ1CvGXZ/HdyBHg=
+h1:Uq7TrQtTewhxjaNi3IIY8c2pRj3VNOiRmNm4x2OXFCk=
 20261111163108_create_users_table.sql h1:5pOjlbKSm2xJPtIcEMfQU4iCsbCb1G3hOCnDS4gesk8=
 20261112133139_add_is_superuser_and_email_veried_at_in_users.sql h1:LhINKPHmOdCN8K7m2PRdnn/nTeHCNHXNIszhqxu0sro=
+20261113153233_add_verification_codes_table.sql h1:ysqZZhJMXfeFlnIYjuo8E4gzq4Cs6SB+4rjyMStkRSM=

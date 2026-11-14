@@ -5,17 +5,20 @@ import (
 	"errors"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
+	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/random"
 )
 
 const (
-	usernameLength     = 8
-	maxUsernameRetries = 5
+	usernameLength      = 8
+	maxUsernameRetries  = 5
+	verificationCodeTTL = 10 * time.Minute
 )
 
 type RegisterInput struct {
@@ -24,14 +27,26 @@ type RegisterInput struct {
 }
 
 type RegisterUseCase struct {
-	userRepository ports.UserRepository
-	passwordHasher ports.PasswordHasher
+	userRepository             ports.UserRepository
+	verificationCodeRepository ports.VerificationCodeRepository
+	passwordHasher             ports.PasswordHasher
+	taskProducer               ports.TaskProducer
+	secretKey                  []byte
 }
 
-func NewRegisterUseCase(userRepository ports.UserRepository, passwordHasher ports.PasswordHasher) *RegisterUseCase {
+func NewRegisterUseCase(
+	userRepository ports.UserRepository,
+	verificationCodeRepository ports.VerificationCodeRepository,
+	passwordHasher ports.PasswordHasher,
+	taskProducer ports.TaskProducer,
+	secretKey []byte,
+) *RegisterUseCase {
 	return &RegisterUseCase{
-		userRepository: userRepository,
-		passwordHasher: passwordHasher,
+		userRepository:             userRepository,
+		verificationCodeRepository: verificationCodeRepository,
+		passwordHasher:             passwordHasher,
+		taskProducer:               taskProducer,
+		secretKey:                  secretKey,
 	}
 }
 
@@ -63,6 +78,8 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		return nil, appErrors.BadRequestError("failed to hash password", err)
 	}
 
+	var createdUser *user.User
+
 	for attempt := 0; attempt < maxUsernameRetries; attempt++ {
 		// Generate a random username
 		candidateUsername, err := random.GenerateRandomString("", usernameLength)
@@ -79,7 +96,8 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		// Attempt to create the user in the repository
 		err = uc.userRepository.Create(ctx, userEntity)
 		if err == nil {
-			return userEntity, nil
+			createdUser = userEntity
+			break
 		}
 
 		// If the error is due to a duplicate email, return an error immediately
@@ -95,5 +113,34 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		return nil, appErrors.BadRequestError("failed to create user", err)
 	}
 
-	return nil, appErrors.BadRequestError("failed to generate a unique username after multiple attempts", nil)
+	if createdUser == nil {
+		return nil, appErrors.BadRequestError("failed to generate a unique username after multiple attempts", nil)
+	}
+
+	// Generate a verification code for email verification
+	verificationCodeEntity, code, err := verification_code.NewVerificationCode(
+		uc.secretKey,
+		createdUser.ID,
+		verification_code.PurposeEmailVerification,
+		verificationCodeTTL,
+	)
+	if err != nil {
+		return nil, appErrors.BadRequestError("failed to create verification code", err)
+	}
+
+	// Save the verification code in the repository
+	if err := uc.verificationCodeRepository.Save(ctx, verificationCodeEntity); err != nil {
+		return nil, appErrors.BadRequestError("failed to save verification code", err)
+	}
+
+	// Enqueue a task to send the registration verification email
+	uc.taskProducer.EnqueueRegisterVerificationEmailTask(
+		ctx,
+		ports.RegisterVerificationEmailPayload{
+			Email: createdUser.Email,
+			Token: code,
+		},
+	)
+
+	return createdUser, nil
 }

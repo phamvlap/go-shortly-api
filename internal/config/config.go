@@ -8,15 +8,17 @@ import (
 )
 
 type Config struct {
-	App   AppConfig
-	DB    DatabaseConfig
-	Redis RedisConfig
+	App    AppConfig
+	DB     DatabaseConfig
+	Redis  RedisConfig
+	Resend ResendConfig
 }
 
 type AppConfig struct {
-	Name string
-	Port string
-	Env  string
+	Name      string
+	Port      string
+	Env       string
+	SecretKey string
 }
 
 type DatabaseConfig struct {
@@ -35,6 +37,11 @@ type RedisConfig struct {
 	DB         int
 	Username   string
 	TLSEnabled bool
+}
+
+type ResendConfig struct {
+	APIKey    string
+	FromEmail string
 }
 
 func getEnv(key string, defaultValue string) string {
@@ -84,9 +91,10 @@ func Load() (*Config, error) {
 
 	cfg := &Config{
 		App: AppConfig{
-			Name: getEnv("APP_NAME", "shortly-api"),
-			Port: getEnv("APP_PORT", "8080"),
-			Env:  getEnv("APP_ENV", "development"),
+			Name:      getEnv("APP_NAME", "shortly-api"),
+			Port:      getEnv("APP_PORT", "8080"),
+			Env:       getEnv("APP_ENV", "development"),
+			SecretKey: getEnv("APP_SECRET_KEY", "default_secret_key"),
 		},
 		DB: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),
@@ -103,6 +111,10 @@ func Load() (*Config, error) {
 			DB:         getEnvAsInt("REDIS_DB", 0),
 			Username:   getEnv("REDIS_USERNAME", ""),
 			TLSEnabled: getEnvAsBool("REDIS_TLS_ENABLED", false),
+		},
+		Resend: ResendConfig{
+			APIKey:    getEnv("RESEND_API_KEY", ""),
+			FromEmail: getEnv("RESEND_FROM_EMAIL", ""),
 		},
 	}
 

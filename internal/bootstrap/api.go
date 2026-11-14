@@ -10,6 +10,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/cache/redis"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/repository"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/queue"
 	"github.com/phamvlap/shortly-api/internal/transport/http"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
 )
@@ -57,17 +58,29 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	)
 
 	userRepository := repository.NewUserRepository(conn)
+	verificationCodeRepository := repository.NewVerificationCodeRepository(conn)
+
 	passwordHasher := infraAuth.NewBcryptHasher()
+	asynqClient := queue.NewClient(config.Redis.Host+":"+config.Redis.Port, config.Redis.Username, config.Redis.Password, config.Redis.DB)
+	taskProducer := queue.NewProducer(asynqClient)
 
 	getStartedUseCase := appAuth.NewGetStartedUseCase(userRepository)
-	registerUseCase := appAuth.NewRegisterUseCase(userRepository, passwordHasher)
+	registerUseCase := appAuth.NewRegisterUseCase(
+		userRepository,
+		verificationCodeRepository,
+		passwordHasher,
+		taskProducer,
+		[]byte(config.App.SecretKey),
+	)
 
 	authHandler := handler.NewAuthHandler(getStartedUseCase, registerUseCase)
 
 	app := http.NewServer(healthHandler, authHandler)
 
 	cleanup := func() {
+		sqlDB.Close()
 		redisClient.Close()
+		asynqClient.Close()
 	}
 
 	return app, cleanup, nil

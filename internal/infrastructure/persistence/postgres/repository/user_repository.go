@@ -37,6 +37,9 @@ func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
 		return err
 	}
 
+	entity.CreatedAt = userModel.CreatedAt
+	entity.UpdatedAt = userModel.UpdatedAt
+
 	return nil
 }
 

@@ -15,7 +15,12 @@ type BaseModel struct {
 }
 
 func (b *BaseModel) BeforeCreate(tx *gorm.DB) (err error) {
-	id, _ := uuid.NewV7()
-	b.ID = id
+	if b.ID == uuid.Nil {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		b.ID = id
+	}
 	return nil
 }

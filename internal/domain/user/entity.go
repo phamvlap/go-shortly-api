@@ -41,9 +41,15 @@ func NewUser(email string, username string, password string) (*User, error) {
 		return nil, InvalidPasswordErr
 	}
 
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return nil, err
+	}
+
 	now := time.Now().UTC()
 	return &User{
-		ID:              uuid.New(),
+		ID:              id,
 		Email:           email,
 		Username:        username,
 		Password:        password,

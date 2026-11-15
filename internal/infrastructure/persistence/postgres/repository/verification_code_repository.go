@@ -54,3 +54,11 @@ func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid
 	}
 	return nil
 }
+
+func (r *VerificationCodeRepository) InvalidatePreviousActiveCodes(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) error {
+	_, err := gorm.G[model.VerificationCodeModel](r.db).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).Delete(ctx)
+	if err != nil {
+		return err
+	}
+	return nil
+}

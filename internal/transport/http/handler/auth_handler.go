@@ -8,20 +8,23 @@ import (
 )
 
 type AuthHandler struct {
-	getStartedUseCase  *auth.GetStartedUseCase
-	registerUseCase    *auth.RegisterUseCase
-	verifyEmailUseCase *auth.VerifyEmailUseCase
+	getStartedUseCase         *auth.GetStartedUseCase
+	registerUseCase           *auth.RegisterUseCase
+	verifyEmailUseCase        *auth.VerifyEmailUseCase
+	resendVerificationUseCase *auth.ResendVerificationUseCase
 }
 
 func NewAuthHandler(
 	getStartedUseCase *auth.GetStartedUseCase,
 	registerUseCase *auth.RegisterUseCase,
 	verifyEmailUseCase *auth.VerifyEmailUseCase,
+	resendVerificationUseCase *auth.ResendVerificationUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
-		getStartedUseCase:  getStartedUseCase,
-		registerUseCase:    registerUseCase,
-		verifyEmailUseCase: verifyEmailUseCase,
+		getStartedUseCase:         getStartedUseCase,
+		registerUseCase:           registerUseCase,
+		verifyEmailUseCase:        verifyEmailUseCase,
+		resendVerificationUseCase: resendVerificationUseCase,
 	}
 }
 
@@ -116,5 +119,33 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 
 	return c.Status(fiber.StatusOK).JSON(response.VerifyEmailResponse{
 		Message: "Email verified successfully",
+	})
+}
+
+// ResendVerificationEmail godoc
+//
+// @Summary Resend verification email
+// @Description Resend verification email to the user
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param resendVerificationRequest body request.ResendVerificationRequest true "Resend Verification Request"
+// @Success 200 {object} response.ResendVerificationResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/auth/resend-verification [post]
+func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
+	body := new(request.ResendVerificationRequest)
+
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	h.resendVerificationUseCase.Execute(c.Context(), auth.ResendVerificationInput{
+		Email: body.Email,
+	})
+
+	return c.Status(fiber.StatusOK).JSON(response.ResendVerificationResponse{
+		Message: "Verification email resent successfully",
 	})
 }

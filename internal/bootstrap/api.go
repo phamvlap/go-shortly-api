@@ -72,8 +72,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		taskProducer,
 		[]byte(config.App.SecretKey),
 	)
+	verifyEmailUseCase := appAuth.NewVerifyEmailUseCase(
+		userRepository,
+		verificationCodeRepository,
+		[]byte(config.App.SecretKey),
+	)
 
-	authHandler := handler.NewAuthHandler(getStartedUseCase, registerUseCase)
+	authHandler := handler.NewAuthHandler(getStartedUseCase, registerUseCase, verifyEmailUseCase)
 
 	app := http.NewServer(healthHandler, authHandler)
 

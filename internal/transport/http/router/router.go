@@ -26,6 +26,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	authRouter := v1Router.Group("/auth")
 	authRouter.Post("/get-started", deps.AuthHandler.GetStarted)
 	authRouter.Post("/register", deps.AuthHandler.Register)
+	authRouter.Post("/verify-email", deps.AuthHandler.VerifyEmail)
 
 	_ = v1Router
 }

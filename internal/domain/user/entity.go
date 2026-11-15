@@ -59,3 +59,7 @@ func NewUser(email string, username string, password string) (*User, error) {
 		UpdatedAt:       now,
 	}, nil
 }
+
+func (u *User) IsEmailVerified() bool {
+	return u.EmailVerifiedAt != nil
+}

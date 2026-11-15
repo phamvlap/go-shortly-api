@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
@@ -60,4 +62,18 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 		return nil, err
 	}
 	return mapper.ToUserEntity(&userModel), nil
+}
+
+func (r *UserRepository) MarkEmailAsVerified(ctx context.Context, userID uuid.UUID, verifiedAt time.Time) error {
+	updates := model.UserModel{
+		EmailVerifiedAt: &verifiedAt,
+	}
+	rowAffected, err := gorm.G[model.UserModel](r.db).Where("id = ?", userID).Updates(ctx, updates)
+	if err != nil {
+		return err
+	}
+	if rowAffected == 0 {
+		return user.ErrUserNotFound
+	}
+	return nil
 }

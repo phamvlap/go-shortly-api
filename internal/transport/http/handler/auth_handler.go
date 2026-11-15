@@ -8,14 +8,20 @@ import (
 )
 
 type AuthHandler struct {
-	getStartedUseCase *auth.GetStartedUseCase
-	registerUseCase   *auth.RegisterUseCase
+	getStartedUseCase  *auth.GetStartedUseCase
+	registerUseCase    *auth.RegisterUseCase
+	verifyEmailUseCase *auth.VerifyEmailUseCase
 }
 
-func NewAuthHandler(getStartedUseCase *auth.GetStartedUseCase, registerUseCase *auth.RegisterUseCase) *AuthHandler {
+func NewAuthHandler(
+	getStartedUseCase *auth.GetStartedUseCase,
+	registerUseCase *auth.RegisterUseCase,
+	verifyEmailUseCase *auth.VerifyEmailUseCase,
+) *AuthHandler {
 	return &AuthHandler{
-		getStartedUseCase: getStartedUseCase,
-		registerUseCase:   registerUseCase,
+		getStartedUseCase:  getStartedUseCase,
+		registerUseCase:    registerUseCase,
+		verifyEmailUseCase: verifyEmailUseCase,
 	}
 }
 
@@ -78,4 +84,37 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(response.ToUserResponse(user))
+}
+
+// VerifyEmail godoc
+//
+// @Summary Verify user's email
+// @Description Verify user's email using a verification token
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param verifyEmailRequest body request.VerifyEmailRequest true "Verify Email Request"
+// @Success 200 {object} response.VerifyEmailResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/auth/verify-email [post]
+func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
+	body := new(request.VerifyEmailRequest)
+
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	err := h.verifyEmailUseCase.Execute(c.Context(), auth.VerifyEmailInput{
+		Email: body.Email,
+		Token: body.Token,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.VerifyEmailResponse{
+		Message: "Email verified successfully",
+	})
 }

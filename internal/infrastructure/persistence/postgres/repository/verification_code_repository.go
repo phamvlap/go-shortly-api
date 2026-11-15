@@ -2,7 +2,9 @@ package repository
 
 import (
 	"context"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
@@ -28,5 +30,27 @@ func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verificat
 	entity.CreatedAt = verificationCodeModel.CreatedAt
 	entity.UpdatedAt = verificationCodeModel.UpdatedAt
 
+	return nil
+}
+
+func (r *VerificationCodeRepository) FindLatestActiveByUserID(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) (*verification_code.VerificationCode, error) {
+	verificationCodeModel, err := gorm.G[model.VerificationCodeModel](r.db).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).
+		Order("created_at DESC").
+		First(ctx)
+
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToVerificationCodeEntity(&verificationCodeModel), nil
+}
+
+func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid.UUID, usedAt time.Time) error {
+	updates := model.VerificationCodeModel{
+		UsedAt: &usedAt,
+	}
+	_, err := gorm.G[model.VerificationCodeModel](r.db).Where("id = ?", codeID).Updates(ctx, updates)
+	if err != nil {
+		return err
+	}
 	return nil
 }

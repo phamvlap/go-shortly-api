@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -12,6 +13,7 @@ type Config struct {
 	DB     DatabaseConfig
 	Redis  RedisConfig
 	Resend ResendConfig
+	Auth   AuthConfig
 }
 
 type AppConfig struct {
@@ -37,6 +39,14 @@ type RedisConfig struct {
 	DB         int
 	Username   string
 	TLSEnabled bool
+}
+
+type AuthConfig struct {
+	JWTSecretKey    string
+	JWTIssuer       string
+	JWTAudience     string
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
 }
 
 type ResendConfig struct {
@@ -115,6 +125,13 @@ func Load() (*Config, error) {
 		Resend: ResendConfig{
 			APIKey:    getEnv("RESEND_API_KEY", ""),
 			FromEmail: getEnv("RESEND_FROM_EMAIL", ""),
+		},
+		Auth: AuthConfig{
+			JWTSecretKey:    getEnv("AUTH_JWT_SECRET_KEY", "default_jwt_secret_key"),
+			JWTIssuer:       getEnv("AUTH_JWT_ISSUER", "shortly-api"),
+			JWTAudience:     getEnv("AUTH_JWT_AUDIENCE", "shortly-api"),
+			AccessTokenTTL:  time.Duration(getEnvAsInt("AUTH_ACCESS_TOKEN_TTL", 15)) * time.Minute,
+			RefreshTokenTTL: time.Duration(getEnvAsInt("AUTH_REFRESH_TOKEN_TTL", 7*24*60)) * time.Minute, // 7 days
 		},
 	}
 

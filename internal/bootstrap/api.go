@@ -59,6 +59,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 
 	userRepository := repository.NewUserRepository(conn)
 	verificationCodeRepository := repository.NewVerificationCodeRepository(conn)
+	refreshTokenRepository := repository.NewRefreshTokenRepository(conn)
 
 	passwordHasher := infraAuth.NewBcryptHasher()
 	asynqClient := queue.NewClient(config.Redis.Host+":"+config.Redis.Port, config.Redis.Username, config.Redis.Password, config.Redis.DB)
@@ -83,12 +84,31 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		taskProducer,
 		config.App.SecretKey,
 	)
+	loginUseCase, err := appAuth.NewLoginUseCase(
+		userRepository,
+		passwordHasher,
+		refreshTokenRepository,
+		infraAuth.NewJWTAuth(
+			config.Auth.JWTSecretKey,
+			config.Auth.JWTIssuer,
+			config.Auth.JWTAudience,
+			int64(config.Auth.AccessTokenTTL),
+		),
+		config.Auth.RefreshTokenTTL,
+	)
+	if err != nil {
+		sqlDB.Close()
+		redisClient.Close()
+		asynqClient.Close()
+		return nil, nil, err
+	}
 
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
 		registerUseCase,
 		verifyEmailUseCase,
 		resendVerificationUseCase,
+		loginUseCase,
 	)
 
 	app := http.NewServer(healthHandler, authHandler)

@@ -12,6 +12,7 @@ type AuthHandler struct {
 	registerUseCase           *auth.RegisterUseCase
 	verifyEmailUseCase        *auth.VerifyEmailUseCase
 	resendVerificationUseCase *auth.ResendVerificationUseCase
+	loginUseCase              *auth.LoginUseCase
 }
 
 func NewAuthHandler(
@@ -19,12 +20,14 @@ func NewAuthHandler(
 	registerUseCase *auth.RegisterUseCase,
 	verifyEmailUseCase *auth.VerifyEmailUseCase,
 	resendVerificationUseCase *auth.ResendVerificationUseCase,
+	loginUseCase *auth.LoginUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
 		getStartedUseCase:         getStartedUseCase,
 		registerUseCase:           registerUseCase,
 		verifyEmailUseCase:        verifyEmailUseCase,
 		resendVerificationUseCase: resendVerificationUseCase,
+		loginUseCase:              loginUseCase,
 	}
 }
 
@@ -147,5 +150,43 @@ func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
 
 	return c.Status(fiber.StatusOK).JSON(response.ResendVerificationResponse{
 		Message: "Verification email resent successfully",
+	})
+}
+
+// Login godoc
+//
+// @Summary Login a user
+// @Description Login a user with email and password
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param loginRequest body request.LoginRequest true "Login Request"
+// @Success 200 {object} response.LoginResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/auth/login [post]
+func (h *AuthHandler) Login(c fiber.Ctx) error {
+	body := new(request.LoginRequest)
+
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	loginOutput, err := h.loginUseCase.Execute(c.Context(), auth.LoginInput{
+		Email:    body.Email,
+		Password: body.Password,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.LoginResponse{
+		AccessToken:           loginOutput.AccessToken,
+		RefreshToken:          loginOutput.RefreshToken,
+		ExpiresIn:             loginOutput.ExpiresIn,
+		IssuedAt:              loginOutput.IssuedAt,
+		ExpiresAt:             loginOutput.ExpiresAt,
+		RefreshTokenExpiresAt: loginOutput.RefreshTokenExpiresAt,
 	})
 }

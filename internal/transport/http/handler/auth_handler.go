@@ -13,6 +13,7 @@ type AuthHandler struct {
 	verifyEmailUseCase        *auth.VerifyEmailUseCase
 	resendVerificationUseCase *auth.ResendVerificationUseCase
 	loginUseCase              *auth.LoginUseCase
+	refreshUseCase            *auth.RefreshUseCase
 }
 
 func NewAuthHandler(
@@ -21,6 +22,7 @@ func NewAuthHandler(
 	verifyEmailUseCase *auth.VerifyEmailUseCase,
 	resendVerificationUseCase *auth.ResendVerificationUseCase,
 	loginUseCase *auth.LoginUseCase,
+	refreshUseCase *auth.RefreshUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
 		getStartedUseCase:         getStartedUseCase,
@@ -28,6 +30,7 @@ func NewAuthHandler(
 		verifyEmailUseCase:        verifyEmailUseCase,
 		resendVerificationUseCase: resendVerificationUseCase,
 		loginUseCase:              loginUseCase,
+		refreshUseCase:            refreshUseCase,
 	}
 }
 
@@ -188,5 +191,42 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		IssuedAt:              loginOutput.IssuedAt,
 		ExpiresAt:             loginOutput.ExpiresAt,
 		RefreshTokenExpiresAt: loginOutput.RefreshTokenExpiresAt,
+	})
+}
+
+// Refresh godoc
+//
+// @Summary Refresh access token
+// @Description Refresh access token using a refresh token
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param refreshRequest body request.RefreshRequest true "Refresh Request"
+// @Success 200 {object} response.RefreshResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/auth/refresh [post]
+func (h *AuthHandler) Refresh(c fiber.Ctx) error {
+	body := new(request.RefreshRequest)
+
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	refreshOutput, err := h.refreshUseCase.Execute(c.Context(), auth.RefreshInput{
+		RefreshToken: body.RefreshToken,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.RefreshResponse{
+		AccessToken:           refreshOutput.AccessToken,
+		RefreshToken:          refreshOutput.RefreshToken,
+		ExpiresIn:             refreshOutput.ExpiresIn,
+		IssuedAt:              refreshOutput.IssuedAt,
+		ExpiresAt:             refreshOutput.ExpiresAt,
+		RefreshTokenExpiresAt: refreshOutput.RefreshTokenExpiresAt,
 	})
 }

@@ -2,9 +2,6 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -12,6 +9,7 @@ import (
 	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
 type LoginInput struct {
@@ -59,16 +57,6 @@ func NewLoginUseCase(
 	}, nil
 }
 
-func generateOpaqueToken() (raw string, hashed []byte, err error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", nil, err
-	}
-	raw = base64.URLEncoding.EncodeToString(b)
-	sum := sha256.Sum256([]byte(raw))
-	return raw, sum[:], nil
-}
-
 func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOutput, error) {
 	// Validate the input
 	validate := validator.New()
@@ -94,7 +82,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	}
 
 	// Generate a new refresh token
-	rawRefreshToken, hashedRefreshToken, err := generateOpaqueToken()
+	rawRefreshToken, hashedRefreshToken, err := auth.GenerateOpaqueToken()
 	if err != nil {
 		return nil, appErrors.BadRequestError("failed to generate refresh token", err)
 	}

@@ -65,6 +65,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	asynqClient := queue.NewClient(config.Redis.Host+":"+config.Redis.Port, config.Redis.Username, config.Redis.Password, config.Redis.DB)
 	taskProducer := queue.NewProducer(asynqClient)
 
+	jwtAuth := infraAuth.NewJWTAuth(
+		config.Auth.JWTSecretKey,
+		config.Auth.JWTIssuer,
+		config.Auth.JWTAudience,
+		int64(config.Auth.AccessTokenTTL),
+	)
+
 	getStartedUseCase := appAuth.NewGetStartedUseCase(userRepository)
 	registerUseCase := appAuth.NewRegisterUseCase(
 		userRepository,
@@ -88,12 +95,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		userRepository,
 		passwordHasher,
 		refreshTokenRepository,
-		infraAuth.NewJWTAuth(
-			config.Auth.JWTSecretKey,
-			config.Auth.JWTIssuer,
-			config.Auth.JWTAudience,
-			int64(config.Auth.AccessTokenTTL),
-		),
+		jwtAuth,
 		config.Auth.RefreshTokenTTL,
 	)
 	if err != nil {
@@ -102,6 +104,14 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		asynqClient.Close()
 		return nil, nil, err
 	}
+	gormTx := repository.NewGormTx(conn)
+	refreshUseCase := appAuth.NewRefreshUseCase(
+		gormTx,
+		refreshTokenRepository,
+		userRepository,
+		jwtAuth,
+		config.Auth.RefreshTokenTTL,
+	)
 
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
@@ -109,6 +119,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		verifyEmailUseCase,
 		resendVerificationUseCase,
 		loginUseCase,
+		refreshUseCase,
 	)
 
 	app := http.NewServer(healthHandler, authHandler)

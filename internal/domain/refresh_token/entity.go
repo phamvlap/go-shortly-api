@@ -17,12 +17,22 @@ type RefreshToken struct {
 	UpdatedAt time.Time
 }
 
-func (r *RefreshToken) IsExpired() bool {
-	return time.Now().After(r.ExpiresAt)
+func (r *RefreshToken) IsExpired(now time.Time) bool {
+	return now.After(r.ExpiresAt)
 }
 
 func (r *RefreshToken) IsRevoked() bool {
 	return r.RevokedAt != nil
+}
+
+func (r *RefreshToken) Check(now time.Time) error {
+	if r.IsExpired(now) {
+		return ErrTokenReused
+	}
+	if r.IsRevoked() {
+		return ErrTokenReused
+	}
+	return nil
 }
 
 func NewRefreshToken(userID uuid.UUID, familyID uuid.UUID, tokenHash []byte, expiresAt time.Time) (*RefreshToken, error) {

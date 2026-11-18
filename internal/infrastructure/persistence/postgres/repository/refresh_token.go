@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
@@ -33,20 +35,36 @@ func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refresh_tok
 	return nil
 }
 
-func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, tokenHash string) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		_, err := gorm.G[model.RefreshTokenModel](tx, clause.Locking{Strength: "UPDATE"}).Where("token_hash = ?", tokenHash).First(ctx)
-		if err != nil {
-			return err
-		}
-		return nil
-	})
+func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, tokenHash []byte) (*refresh_token.RefreshToken, error) {
+	var refreshTokenModel model.RefreshTokenModel
+
+	err := dbFrom(ctx, r.db).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("token_hash = ?", tokenHash).
+		First(&refreshTokenModel).Error
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, refresh_token.ErrNotFound
+	}
+
+	if err != nil {
+		return nil, err
+
+	}
+
+	return mapper.ToRefreshTokenEntity(&refreshTokenModel), nil
 }
 
-func (r *RefreshTokenRepository) RevokeByUserID(ctx context.Context, userID uuid.UUID) error {
-	return nil
+func (r *RefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID, revokedAt time.Time) error {
+	return dbFrom(ctx, r.db).
+		Model(&model.RefreshTokenModel{}).
+		Where("id = ? AND revoked_at IS NULL", id).
+		Update("revoked_at", revokedAt).Error
 }
 
-func (r *RefreshTokenRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.UUID) error {
-	return nil
+func (r *RefreshTokenRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.UUID, revokedAt time.Time) error {
+	return dbFrom(ctx, r.db).
+		Model(&model.RefreshTokenModel{}).
+		Where("family_id = ? AND revoked_at IS NULL", familyID).
+		Update("revoked_at", revokedAt).Error
 }

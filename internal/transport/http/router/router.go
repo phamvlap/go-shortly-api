@@ -29,6 +29,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	authRouter.Post("/verify-email", deps.AuthHandler.VerifyEmail)
 	authRouter.Post("/resend-verification", deps.AuthHandler.ResendVerificationEmail)
 	authRouter.Post("/login", deps.AuthHandler.Login)
+	authRouter.Post("/refresh", deps.AuthHandler.Refresh)
 
 	_ = v1Router
 }

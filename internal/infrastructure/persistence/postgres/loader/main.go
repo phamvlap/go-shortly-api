@@ -13,6 +13,7 @@ func main() {
 	statements, err := gormschema.New("postgres").Load(
 		&model.UserModel{},
 		&model.VerificationCodeModel{},
+		&model.RefreshTokenModel{},
 	)
 
 	if err != nil {

@@ -8,7 +8,7 @@ type UserModel struct {
 	Username        string     `gorm:"type:varchar(256);not null;uniqueIndex:idx_username_active,where:deleted_at IS NULL" json:"username"`
 	Password        string     `gorm:"type:varchar(256);not null" json:"password"`
 	IsSuperUser     bool       `gorm:"type:boolean;default:false" json:"is_superuser"`
-	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	EmailVerifiedAt *time.Time `gorm:"type:timestamptz" json:"email_verified_at"`
 }
 
 func (UserModel) TableName() string {

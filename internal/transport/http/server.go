@@ -9,7 +9,12 @@ import (
 	"github.com/phamvlap/shortly-api/internal/transport/http/router"
 )
 
-func NewServer(healthHandler *handler.HealthHandler, authHandler *handler.AuthHandler) *fiber.App {
+func NewServer(
+	healthHandler *handler.HealthHandler,
+	authHandler *handler.AuthHandler,
+	profileHandler *handler.ProfileHandler,
+	authMiddleware *middleware.AuthMiddleware,
+) *fiber.App {
 	app := fiber.New(
 		fiber.Config{
 			ErrorHandler: middleware.ErrorHandler,
@@ -27,8 +32,10 @@ func NewServer(healthHandler *handler.HealthHandler, authHandler *handler.AuthHa
 
 	// Register routes
 	router.Register(app, router.Dependencies{
-		HealthHandler: healthHandler,
-		AuthHandler:   authHandler,
+		HealthHandler:  healthHandler,
+		AuthHandler:    authHandler,
+		ProfileHandler: profileHandler,
+		AuthMiddleware: authMiddleware,
 	})
 
 	return app

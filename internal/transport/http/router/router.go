@@ -3,13 +3,16 @@ package router
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
+	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 
 	swaggo "github.com/gofiber/contrib/v3/swaggo"
 )
 
 type Dependencies struct {
-	HealthHandler *handler.HealthHandler
-	AuthHandler   *handler.AuthHandler
+	HealthHandler  *handler.HealthHandler
+	AuthHandler    *handler.AuthHandler
+	ProfileHandler *handler.ProfileHandler
+	AuthMiddleware *middleware.AuthMiddleware
 }
 
 func Register(app *fiber.App, deps Dependencies) {
@@ -30,6 +33,9 @@ func Register(app *fiber.App, deps Dependencies) {
 	authRouter.Post("/resend-verification", deps.AuthHandler.ResendVerificationEmail)
 	authRouter.Post("/login", deps.AuthHandler.Login)
 	authRouter.Post("/refresh", deps.AuthHandler.Refresh)
+
+	profileRouter := v1Router.Group("/users/me", deps.AuthMiddleware.Authenticate())
+	profileRouter.Get("/", deps.ProfileHandler.GetProfile)
 
 	_ = v1Router
 }

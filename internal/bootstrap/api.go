@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	appAuth "github.com/phamvlap/shortly-api/internal/application/auth"
+	appProfile "github.com/phamvlap/shortly-api/internal/application/profile"
 	"github.com/phamvlap/shortly-api/internal/config"
 	infraAuth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/cache/redis"
@@ -13,6 +14,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/queue"
 	"github.com/phamvlap/shortly-api/internal/transport/http"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
+	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 )
 
 func NewAPI(config *config.Config) (*fiber.App, func(), error) {
@@ -112,6 +114,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		jwtAuth,
 		config.Auth.RefreshTokenTTL,
 	)
+	getProfileUseCase := appProfile.NewGetProfileUseCase(userRepository)
 
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
@@ -121,8 +124,11 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		loginUseCase,
 		refreshUseCase,
 	)
+	profileHandler := handler.NewProfileHandler(getProfileUseCase)
 
-	app := http.NewServer(healthHandler, authHandler)
+	authMiddleware := middleware.NewAuthMiddleware(jwtAuth)
+
+	app := http.NewServer(healthHandler, authHandler, profileHandler, authMiddleware)
 
 	cleanup := func() {
 		sqlDB.Close()

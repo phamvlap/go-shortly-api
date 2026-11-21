@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/go-playground/validator/v10"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
@@ -25,15 +25,18 @@ func NewGetStartedUseCase(userRepository ports.UserRepository) *GetStartedUseCas
 }
 
 func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput) (*user.User, error) {
+	// Validate the input
 	validate := validator.New()
 	err := validate.Struct(input)
 
 	if err != nil {
-		return nil, appErrors.BadRequestError("validation error: "+err.Error(), err)
+		return nil, apperrors.ValidationError("validation failed", err)
 	}
 
+	// Check if the user already exists
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 
+	// If the user does not exist, return a empty with the provided email
 	if err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
 			return nil, nil

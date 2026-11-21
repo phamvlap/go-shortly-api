@@ -1,17 +1,9 @@
 package user
 
 import (
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
-)
-
-var (
-	InvalidEmailErr    = errors.New("invalid email")
-	InvalidUsernameErr = errors.New("invalid username")
-	InvalidPasswordErr = errors.New("invalid password")
 )
 
 type User struct {
@@ -26,21 +18,6 @@ type User struct {
 }
 
 func NewUser(email string, username string, password string) (*User, error) {
-	email = strings.TrimSpace(strings.ToLower(email))
-
-	if email == "" {
-		return nil, InvalidEmailErr
-	}
-
-	username = strings.TrimSpace(username)
-	if username == "" {
-		return nil, InvalidUsernameErr
-	}
-
-	if password == "" {
-		return nil, InvalidPasswordErr
-	}
-
 	id, err := uuid.NewV7()
 
 	if err != nil {

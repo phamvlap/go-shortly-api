@@ -2,13 +2,15 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
@@ -44,7 +46,7 @@ func NewLoginUseCase(
 ) (*LoginUseCase, error) {
 	dummyHash, err := passwordHasher.Hash(uuid.NewString())
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to generate dummy hash", err)
+		return nil, err
 	}
 
 	return &LoginUseCase{
@@ -61,30 +63,33 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	// Validate the input
 	validate := validator.New()
 	if err := validate.Struct(input); err != nil {
-		return nil, appErrors.BadRequestError("validation error: "+err.Error(), err)
+		return nil, apperrors.ValidationError("validation failed", err)
 	}
 
 	// Find the user by email
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
-		return nil, appErrors.UnauthorizedError("invalid email or password", err)
+		if errors.Is(err, user.ErrUserNotFound) {
+			return nil, apperrors.UnauthorizedError("invalid_credentials", "invalid email or password", err)
+		}
+		return nil, err
 	}
 
 	// Compare the provided password with the stored hashed password
 	if err := uc.passwordHasher.Compare(userEntity.Password, input.Password); err != nil {
-		return nil, appErrors.UnauthorizedError("invalid email or password", err)
+		return nil, apperrors.UnauthorizedError("invalid_credentials", "invalid email or password", err)
 	}
 
 	// Issue a new access token
 	accessToken, err := uc.jwtAuth.Issue(userEntity.ID)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to issue access token", err)
+		return nil, err
 	}
 
 	// Generate a new refresh token
 	rawRefreshToken, hashedRefreshToken, err := auth.GenerateOpaqueToken()
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to generate refresh token", err)
+		return nil, err
 	}
 
 	// Create a new refresh token entity
@@ -95,12 +100,12 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 		time.Now().UTC().Add(uc.refreshTokenTTL),
 	)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to create refresh token", err)
+		return nil, err
 	}
 
 	// Store the refresh token in the repository
 	if err := uc.refreshTokenRepository.Create(ctx, refreshTokenEntity); err != nil {
-		return nil, appErrors.BadRequestError("failed to store refresh token", err)
+		return nil, err
 	}
 
 	// Return the login output

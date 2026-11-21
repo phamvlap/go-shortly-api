@@ -4,27 +4,98 @@ import (
 	"errors"
 
 	"github.com/gofiber/fiber/v3"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	"github.com/phamvlap/shortly-api/internal/domain/auth"
+	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/user"
+	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
 )
 
+func mapKindToHTTPStatus(kind apperrors.Kind) int {
+	switch kind {
+	case apperrors.KindNotFound:
+		return fiber.StatusNotFound
+	case apperrors.KindValidation:
+		return fiber.StatusBadRequest
+	case apperrors.KindBadRequest:
+		return fiber.StatusBadRequest
+	case apperrors.KindUnauthorized:
+		return fiber.StatusUnauthorized
+	case apperrors.KindForbidden:
+		return fiber.StatusForbidden
+	case apperrors.KindConflict:
+		return fiber.StatusConflict
+	default:
+		return fiber.StatusInternalServerError
+	}
+}
+
+func mapDomainError(err error) (int, string, string, bool) {
+	switch {
+	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refresh_token.ErrNotFound), errors.Is(err, verification_code.ErrNotFound):
+		return fiber.StatusNotFound, "not_found", err.Error(), true
+
+	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists):
+		return fiber.StatusConflict, "already_exists", err.Error(), true
+
+	case errors.Is(err, user.ErrEmailAlreadyVerified):
+		return fiber.StatusBadRequest, "email_already_verified", err.Error(), true
+
+	case errors.Is(err, verification_code.ErrExpiredOrUsed), errors.Is(err, verification_code.ErrInvalidCode):
+		return fiber.StatusBadRequest, "invalid_verification_code", err.Error(), true
+
+	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refresh_token.ErrInvalidToken):
+		return fiber.StatusUnauthorized, "unauthorized", err.Error(), true
+
+	case errors.Is(err, refresh_token.ErrTokenReused):
+		return fiber.StatusUnauthorized, "token_reused", err.Error(), true
+
+	default:
+		return 0, "", "", false
+	}
+}
+
 func ErrorHandler(c fiber.Ctx, err error) error {
-	var appErr *appErrors.AppError
+	// Check if the error is an AppError
+	var appErr *apperrors.AppError
 	if errors.As(err, &appErr) {
-		return c.Status(appErr.Status).JSON(response.ErrorResponse{
+		status := mapKindToHTTPStatus(appErr.Kind)
+
+		// Internal errors
+		if appErr.Kind == apperrors.KindInternal {
+			return c.Status(fiber.StatusInternalServerError).JSON(response.ErrorResponse{
+				Code:    "internal_server_error",
+				Message: "An unexpected error occurred",
+			})
+		}
+
+		// Return the error response for known AppErrors
+		return c.Status(status).JSON(response.ErrorResponse{
 			Code:    appErr.Code,
 			Message: appErr.Message,
+			Details: response.ToFieldErrorResponse(appErr.Details...),
 		})
 	}
 
+	// Check if the error is a domain error
+	if status, code, message, ok := mapDomainError(err); ok {
+		return c.Status(status).JSON(response.ErrorResponse{
+			Code:    code,
+			Message: message,
+		})
+	}
+
+	// Fiber errors
 	var fiberErr *fiber.Error
 	if errors.As(err, &fiberErr) {
 		return c.Status(fiberErr.Code).JSON(response.ErrorResponse{
-			Code:    "fiber_error",
+			Code:    "http_error",
 			Message: fiberErr.Message,
 		})
 	}
 
+	// Unhandled internal errors
 	return c.Status(fiber.StatusInternalServerError).JSON(response.ErrorResponse{
 		Code:    "internal_server_error",
 		Message: "An unexpected error occurred",

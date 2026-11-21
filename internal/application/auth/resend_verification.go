@@ -2,13 +2,11 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/go-playground/validator/v10"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
-	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 )
 
@@ -41,7 +39,7 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 	validate := validator.New()
 	err := validate.Struct(input)
 	if err != nil {
-		return appErrors.BadRequestError("validation error: "+err.Error(), err)
+		return apperrors.ValidationError("validation failed", err)
 	}
 
 	// TODO: Check cooldown period for resending verification email
@@ -49,9 +47,6 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 	// Find the user by email
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
-			return appErrors.BadRequestError("user not found", err)
-		}
 		return err
 	}
 
@@ -69,11 +64,11 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 		10*time.Minute,
 	)
 	if err != nil {
-		return appErrors.BadRequestError("failed to create verification code", err)
+		return err
 	}
 
 	if err := uc.verificationCodeRepository.Save(ctx, verificationCodeEntity); err != nil {
-		return appErrors.BadRequestError("failed to save verification code", err)
+		return err
 	}
 
 	// TODO: Set a cooldown period for resending verification email

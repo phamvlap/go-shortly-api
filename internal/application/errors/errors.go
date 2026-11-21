@@ -1,43 +1,70 @@
-package errors
+package apperrors
 
-import "net/http"
+type Kind uint8
+
+const (
+	KindInternal Kind = iota
+	KindNotFound
+	KindValidation
+	KindBadRequest
+	KindUnauthorized
+	KindForbidden
+	KindConflict
+)
+
+type FieldError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
 
 type AppError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	Status  int    `json:"-"`
-	Err     error  `json:"-"`
+	Kind    Kind
+	Code    string
+	Message string
+	Err     error
+	Details []FieldError
 }
 
 func (e *AppError) Error() string {
-	return e.Message
+	if e.Message != "" {
+		return e.Message
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return "unknown error"
 }
 
-func NewAppError(code string, message string, status int, err error) *AppError {
+func (e *AppError) Unwrap() error {
+	return e.Err
+}
+
+func NewAppError(kind Kind, code string, message string, err error, details ...FieldError) *AppError {
 	return &AppError{
+		Kind:    kind,
 		Code:    code,
 		Message: message,
-		Status:  status,
 		Err:     err,
+		Details: details,
 	}
 }
 
-func NotFoundError(message string, err error) *AppError {
-	return NewAppError("not_found", message, http.StatusNotFound, err)
+func NotFoundError(code string, message string, err error) *AppError {
+	return NewAppError(KindNotFound, code, message, err)
 }
 
-func BadRequestError(message string, err error) *AppError {
-	return NewAppError("bad_request", message, http.StatusBadRequest, err)
+func UnauthorizedError(code string, message string, err error) *AppError {
+	return NewAppError(KindUnauthorized, code, message, err)
 }
 
-func UnauthorizedError(message string, err error) *AppError {
-	return NewAppError("unauthorized", message, http.StatusUnauthorized, err)
+func ValidationError(message string, err error, details ...FieldError) *AppError {
+	return NewAppError(KindValidation, "validation_failed", message, err, details...)
 }
 
-func ForbiddenError(message string, err error) *AppError {
-	return NewAppError("forbidden", message, http.StatusForbidden, err)
+func ConflictError(code string, message string, err error) *AppError {
+	return NewAppError(KindConflict, code, message, err)
 }
 
-func ConflictError(message string, err error) *AppError {
-	return NewAppError("conflict", message, http.StatusConflict, err)
+func InternalError(message string, err error) *AppError {
+	return NewAppError(KindInternal, "internal_error", message, err)
 }

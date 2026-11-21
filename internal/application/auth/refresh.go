@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/go-playground/validator/v10"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
@@ -57,7 +57,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	err := validate.Struct(input)
 
 	if err != nil {
-		return nil, appErrors.BadRequestError("validation error: "+err.Error(), err)
+		return nil, apperrors.ValidationError("validation failed", err)
 	}
 
 	// Hash the raw refresh token
@@ -131,7 +131,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	// Sign a new access token for the user
 	accessToken, err := uc.jwtAuth.Issue(userEntity.ID)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to issue access token", err)
+		return nil, err
 	}
 
 	return &RefreshOutput{

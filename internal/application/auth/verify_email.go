@@ -6,15 +6,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net/mail"
-	"strings"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
@@ -22,7 +20,7 @@ import (
 
 type VerifyEmailInput struct {
 	Email string `validate:"required,email"`
-	Token string `validate:"required"`
+	Token string `validate:"required,min=6,max=6"`
 }
 
 type VerifyEmailUseCase struct {
@@ -44,61 +42,60 @@ func NewVerifyEmailUseCase(
 }
 
 func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInput) error {
+	// Validate the input
 	validate := validator.New()
 	err := validate.Struct(input)
 	if err != nil {
-		return appErrors.BadRequestError("validation error: "+err.Error(), err)
+		return apperrors.ValidationError("validation failed", err)
 	}
 
-	email := strings.TrimSpace(input.Email)
-	token := strings.TrimSpace(input.Token)
+	email := input.Email
+	token := input.Token
 
+	// Validate the email format
 	if _, err := mail.ParseAddress(email); err != nil {
-		return appErrors.BadRequestError("invalid email format", err)
-	}
-
-	if len(token) != 6 {
-		return appErrors.BadRequestError("invalid token format", nil)
+		return apperrors.ValidationError("invalid email format", err)
 	}
 
 	// Find the user by email and check if the email is already verified
 	userEntity, err := uc.userRepository.FindByEmail(ctx, email)
 	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
-			return appErrors.BadRequestError("user not found", err)
-		}
 		return err
 	}
 
+	// Check if the user's email is already verified
 	if userEntity.IsEmailVerified() {
-		return appErrors.BadRequestError("email is already verified", nil)
+		return user.ErrEmailAlreadyVerified
 	}
 
 	// Verify the token
 	activeCodeEntity, err := uc.verificationCodeRepository.FindLatestActiveByUserID(ctx, userEntity.ID, verification_code.PurposeEmailVerification)
-	if err != nil || activeCodeEntity == nil {
-		return appErrors.BadRequestError("failed to find verification code", err)
+	if err != nil {
+		return err
+	}
+	if activeCodeEntity == nil {
+		return verification_code.ErrNotFound
 	}
 
 	if activeCodeEntity.UsedAt != nil || time.Now().UTC().After(activeCodeEntity.ExpiresAt) {
-		return appErrors.BadRequestError("verification code is expired or already used", nil)
+		return verification_code.ErrExpiredOrUsed
 	}
 
 	expectedCodeHash := uc.hashCode(uc.secretKey, userEntity.ID, verification_code.PurposeEmailVerification, token)
 	if subtle.ConstantTimeCompare([]byte(expectedCodeHash), []byte(activeCodeEntity.CodeHash)) != 1 {
-		return appErrors.BadRequestError("invalid verification code", nil)
+		return verification_code.ErrInvalidCode
 	}
 
 	// Mark the verification code as used
 	now := time.Now().UTC()
 	activeCodeEntity.UsedAt = &now
 	if err := uc.verificationCodeRepository.MarkAsUsed(ctx, activeCodeEntity.ID, now); err != nil {
-		return appErrors.BadRequestError("failed to mark verification code as used", err)
+		return err
 	}
 
 	// Mark the user's email as verified
 	if err := uc.userRepository.MarkEmailAsVerified(ctx, userEntity.ID, now); err != nil {
-		return appErrors.BadRequestError("failed to mark email as verified", err)
+		return err
 	}
 
 	return nil

@@ -1,12 +1,8 @@
 package handler
 
 import (
-	"errors"
-
 	"github.com/gofiber/fiber/v3"
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/profile"
-	"github.com/phamvlap/shortly-api/internal/domain/auth"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
 )
@@ -37,9 +33,6 @@ func (h *ProfileHandler) GetProfile(c fiber.Ctx) error {
 	}
 
 	user, err := h.getProfileUseCase.Execute(c.Context(), principal.UserID)
-	if errors.Is(err, auth.ErrInvalidToken) {
-		return appErrors.UnauthorizedError("unauthorized", err)
-	}
 	if err != nil {
 		return err
 	}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/mail"
-	"strings"
 	"time"
 	"unicode/utf8"
 
-	appErrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	"github.com/go-playground/validator/v10"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
@@ -16,14 +16,16 @@ import (
 )
 
 const (
-	usernameLength      = 8
-	maxUsernameRetries  = 5
-	verificationCodeTTL = 10 * time.Minute
+	UsernameLength      = 8
+	MaxUsernameRetries  = 5
+	VerificationCodeTTL = 10 * time.Minute
+	MinPasswordLength   = 8
+	MaxPasswordLength   = 72
 )
 
 type RegisterInput struct {
-	Email    string
-	Password string
+	Email    string `validate:"required,email"`
+	Password string `validate:"required,min=8,max=72"`
 }
 
 type RegisterUseCase struct {
@@ -51,46 +53,54 @@ func NewRegisterUseCase(
 }
 
 func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*user.User, error) {
-	// Normalize and validate the email
-	email := strings.TrimSpace(strings.ToLower(input.Email))
+	// Validate the input
+	validate := validator.New()
+	err := validate.Struct(input)
+	if err != nil {
+		return nil, apperrors.ValidationError("validation failed", err)
+	}
 
+	email := input.Email
+	password := input.Password
+
+	// Validate the email format
 	if _, err := mail.ParseAddress(email); err != nil {
-		return nil, appErrors.BadRequestError("invalid email format", err)
+		return nil, apperrors.ValidationError("invalid email format", err)
 	}
 
 	// Validate the password length
-	if utf8.RuneCountInString(input.Password) < 8 || len(input.Password) > 72 {
-		return nil, appErrors.BadRequestError("password must be between 8 and 72 characters", nil)
+	if utf8.RuneCountInString(password) < MinPasswordLength || len(password) > MaxPasswordLength {
+		return nil, apperrors.ValidationError("password must be between 8 and 72 characters", nil)
 	}
 
 	// Check if the email already exists in the repository
 	exists, err := uc.userRepository.ExistsByEmail(ctx, email)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to check if email exists", err)
+		return nil, err
 	}
 	if exists {
-		return nil, appErrors.ConflictError("email already exists", errors.New("email already exists"))
+		return nil, user.ErrEmailAlreadyExists
 	}
 
 	// Hash the password
-	hashedPassword, err := uc.passwordHasher.Hash(input.Password)
+	hashedPassword, err := uc.passwordHasher.Hash(password)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to hash password", err)
+		return nil, err
 	}
 
 	var createdUser *user.User
 
-	for attempt := 0; attempt < maxUsernameRetries; attempt++ {
+	for attempt := 0; attempt < MaxUsernameRetries; attempt++ {
 		// Generate a random username
-		candidateUsername, err := random.GenerateRandomString("", usernameLength)
+		candidateUsername, err := random.GenerateRandomString("", UsernameLength)
 		if err != nil {
-			return nil, appErrors.BadRequestError("failed to generate random username", err)
+			return nil, err
 		}
 
 		// Create a new user entity
 		userEntity, err := user.NewUser(email, candidateUsername, hashedPassword)
 		if err != nil {
-			return nil, appErrors.BadRequestError("failed to create user entity", err)
+			return nil, err
 		}
 
 		// Attempt to create the user in the repository
@@ -102,7 +112,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 
 		// If the error is due to a duplicate email, return an error immediately
 		if errors.Is(err, user.ErrEmailAlreadyExists) {
-			return nil, appErrors.ConflictError("email already exists", err)
+			return nil, user.ErrEmailAlreadyExists
 		}
 
 		// If the error is due to a duplicate username, we can retry with a new random username
@@ -110,11 +120,11 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 			continue
 		}
 
-		return nil, appErrors.BadRequestError("failed to create user", err)
+		return nil, err
 	}
 
 	if createdUser == nil {
-		return nil, appErrors.BadRequestError("failed to generate a unique username after multiple attempts", nil)
+		return nil, err
 	}
 
 	// Generate a verification code for email verification
@@ -122,15 +132,15 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		uc.secretKey,
 		createdUser.ID,
 		verification_code.PurposeEmailVerification,
-		verificationCodeTTL,
+		VerificationCodeTTL,
 	)
 	if err != nil {
-		return nil, appErrors.BadRequestError("failed to create verification code", err)
+		return nil, err
 	}
 
 	// Save the verification code in the repository
 	if err := uc.verificationCodeRepository.Save(ctx, verificationCodeEntity); err != nil {
-		return nil, appErrors.BadRequestError("failed to save verification code", err)
+		return nil, err
 	}
 
 	// Enqueue a task to send the registration verification email

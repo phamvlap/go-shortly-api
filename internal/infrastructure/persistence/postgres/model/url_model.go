@@ -1,0 +1,18 @@
+package model
+
+import "github.com/phamvlap/shortly-api/internal/domain/url"
+
+type URLModel struct {
+	BaseModel
+	UserID      string     `gorm:"type:uuid;not null"`
+	ShortCode   string     `gorm:"type:varchar(255);uniqueIndex;not null"`
+	OriginalURL string     `gorm:"type:text;not null"`
+	Status      url.Status `gorm:"type:varchar(20);not null"`
+	ExpiresAt   *string    `gorm:"type:timestamptz"`
+
+	User *UserModel `gorm:"foreignKey:UserID;reference:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (URLModel) TableName() string {
+	return "urls"
+}

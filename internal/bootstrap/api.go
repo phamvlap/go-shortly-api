@@ -6,6 +6,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	appAuth "github.com/phamvlap/shortly-api/internal/application/auth"
 	appProfile "github.com/phamvlap/shortly-api/internal/application/profile"
+	appUrl "github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/config"
 	infraAuth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/cache/redis"
@@ -62,6 +63,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	userRepository := repository.NewUserRepository(conn)
 	verificationCodeRepository := repository.NewVerificationCodeRepository(conn)
 	refreshTokenRepository := repository.NewRefreshTokenRepository(conn)
+	urlRepository := repository.NewURLRepository(conn)
 
 	passwordHasher := infraAuth.NewBcryptHasher()
 	asynqClient := queue.NewClient(config.Redis.Host+":"+config.Redis.Port, config.Redis.Username, config.Redis.Password, config.Redis.DB)
@@ -116,6 +118,8 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	)
 	getProfileUseCase := appProfile.NewGetProfileUseCase(userRepository)
 
+	createURLUseCase := appUrl.NewCreateURLUseCase(urlRepository)
+
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
 		registerUseCase,
@@ -127,8 +131,15 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	profileHandler := handler.NewProfileHandler(getProfileUseCase)
 
 	authMiddleware := middleware.NewAuthMiddleware(jwtAuth)
+	urlHandler := handler.NewURLHandler(createURLUseCase)
 
-	app := http.NewServer(healthHandler, authHandler, profileHandler, authMiddleware)
+	app := http.NewServer(
+		healthHandler,
+		authHandler,
+		profileHandler,
+		urlHandler,
+		authMiddleware,
+	)
 
 	cleanup := func() {
 		sqlDB.Close()

@@ -13,6 +13,7 @@ func NewServer(
 	healthHandler *handler.HealthHandler,
 	authHandler *handler.AuthHandler,
 	profileHandler *handler.ProfileHandler,
+	urlHandler *handler.URLHandler,
 	authMiddleware *middleware.AuthMiddleware,
 ) *fiber.App {
 	app := fiber.New(
@@ -35,6 +36,7 @@ func NewServer(
 		HealthHandler:  healthHandler,
 		AuthHandler:    authHandler,
 		ProfileHandler: profileHandler,
+		URLHandler:     urlHandler,
 		AuthMiddleware: authMiddleware,
 	})
 

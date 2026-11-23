@@ -27,3 +27,23 @@ type URL struct {
 func (u *URL) IsExpired(now time.Time) bool {
 	return u.ExpiresAt != nil && now.After(*u.ExpiresAt)
 }
+
+func NewURL(userID uuid.UUID, shortCode string, originalURL string, expiresAt *time.Time) (*URL, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+
+	return &URL{
+		ID:          id,
+		UserID:      userID,
+		ShortCode:   shortCode,
+		OriginalURL: originalURL,
+		Status:      StatusActive,
+		ExpiresAt:   expiresAt,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}, nil
+}

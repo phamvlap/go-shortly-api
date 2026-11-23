@@ -12,6 +12,7 @@ type Dependencies struct {
 	HealthHandler  *handler.HealthHandler
 	AuthHandler    *handler.AuthHandler
 	ProfileHandler *handler.ProfileHandler
+	URLHandler     *handler.URLHandler
 	AuthMiddleware *middleware.AuthMiddleware
 }
 
@@ -36,6 +37,9 @@ func Register(app *fiber.App, deps Dependencies) {
 
 	profileRouter := v1Router.Group("/users/me", deps.AuthMiddleware.Authenticate())
 	profileRouter.Get("/", deps.ProfileHandler.GetProfile)
+
+	urlRouter := v1Router.Group("/urls", deps.AuthMiddleware.Authenticate())
+	urlRouter.Post("/", deps.URLHandler.CreateURL)
 
 	_ = v1Router
 }

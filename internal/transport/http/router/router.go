@@ -40,6 +40,7 @@ func Register(app *fiber.App, deps Dependencies) {
 
 	urlRouter := v1Router.Group("/urls", deps.AuthMiddleware.Authenticate())
 	urlRouter.Post("/", deps.URLHandler.CreateURL)
+	urlRouter.Get("/", deps.URLHandler.ListURLs)
 
 	_ = v1Router
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
@@ -39,4 +40,36 @@ func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 	entity.UpdatedAt = urlModel.UpdatedAt
 
 	return nil
+}
+
+func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error) {
+	var urlModels []model.URLModel
+
+	// Build the base query to count total items and fetch paginated results
+	query := gorm.G[model.URLModel](r.db).Where("user_id = ?", userID)
+
+	// Count total items for pagination metadata
+	total, err := query.Count(ctx, "id")
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// If there are no items, return an empty slice and total count of 0
+	if total == 0 {
+		return []*url.URL{}, 0, nil
+	}
+
+	// Fetch paginated results with offset and limit
+	urlModels, err = query.Offset(offset).Limit(limit).Order("created_at, id DESC").Find(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// Map the URL models to URL entities
+	urlEntities := make([]*url.URL, len(urlModels))
+	for i, urlModel := range urlModels {
+		urlEntities[i] = mapper.ToURLEntity(&urlModel)
+	}
+
+	return urlEntities, total, nil
 }

@@ -3,9 +3,11 @@ package ports
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 )
 
 type URLRepository interface {
 	Save(ctx context.Context, entity *url.URL) error
+	List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error)
 }

@@ -6,15 +6,18 @@ import (
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/request"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
+	"github.com/phamvlap/shortly-api/pkg/pagination"
 )
 
 type URLHandler struct {
 	createURLUseCase *appurl.CreateURLUseCase
+	listURLsUseCase  *appurl.ListURLsUseCase
 }
 
-func NewURLHandler(createURLUseCase *appurl.CreateURLUseCase) *URLHandler {
+func NewURLHandler(createURLUseCase *appurl.CreateURLUseCase, listURLsUseCase *appurl.ListURLsUseCase) *URLHandler {
 	return &URLHandler{
 		createURLUseCase: createURLUseCase,
+		listURLsUseCase:  listURLsUseCase,
 	}
 }
 
@@ -53,4 +56,50 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 	shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
 
 	return c.Status(fiber.StatusCreated).JSON(response.ToCreateURLResponse(urlEntity, shortURL))
+}
+
+// @Summary List short URLs
+// @Description List short URLs for the authenticated user with pagination
+// @Tags URL
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param page query int false "Page number" default(1)
+// @Param page_size query int false "Page size" default(10)
+// @Success 200 {object} response.PaginatedListURLResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/urls [get]
+func (h *URLHandler) ListURLs(c fiber.Ctx) error {
+	var params pagination.PageNumberParams
+	if err := c.Bind().Query(&params); err != nil {
+		return err
+	}
+
+	params.Sanitize()
+
+	principal, err := middleware.PrincipalFrom(c)
+	if err != nil {
+		return err
+	}
+
+	urls, total, err := h.listURLsUseCase.Execute(c.Context(), appurl.ListURLsInput{
+		UserID:   principal.UserID,
+		Page:     params.Page,
+		PageSize: params.PageSize,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	items := make([]*response.ListURLResponse, len(urls))
+	for i, urlEntity := range urls {
+		shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
+		items[i] = response.ToListURLResponse(urlEntity, shortURL)
+	}
+
+	pageResponse := pagination.BuildPageNumberResponse(items, total, params, c.OriginalURL())
+
+	return c.Status(fiber.StatusOK).JSON(pageResponse)
 }

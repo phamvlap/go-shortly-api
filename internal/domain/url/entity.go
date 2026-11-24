@@ -28,6 +28,10 @@ func (u *URL) IsExpired(now time.Time) bool {
 	return u.ExpiresAt != nil && now.After(*u.ExpiresAt)
 }
 
+func (u *URL) IsDisabled() bool {
+	return u.Status == StatusDisabled
+}
+
 func NewURL(userID uuid.UUID, shortCode string, originalURL string, expiresAt *time.Time) (*URL, error) {
 	id, err := uuid.NewV7()
 	if err != nil {

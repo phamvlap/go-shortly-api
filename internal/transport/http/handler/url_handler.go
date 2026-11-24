@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
+	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/request"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
@@ -17,6 +19,7 @@ type URLHandler struct {
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
 	deletedURLUseCase    *appurl.DeleteURLUseCase
+	resolveURLUseCase    *appurl.ResolveURLUseCase
 }
 
 func NewURLHandler(
@@ -24,12 +27,14 @@ func NewURLHandler(
 	listURLsUseCase *appurl.ListURLsUseCase,
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase,
 	deletedURLUseCase *appurl.DeleteURLUseCase,
+	resolveURLUseCase *appurl.ResolveURLUseCase,
 ) *URLHandler {
 	return &URLHandler{
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
 		deletedURLUseCase:    deletedURLUseCase,
+		resolveURLUseCase:    resolveURLUseCase,
 	}
 }
 
@@ -189,4 +194,30 @@ func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// ResolveURL handles the resolution of a short URL to its original URL.
+func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
+	shortCode := c.Params("code")
+	if shortCode == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "Short code is required")
+	}
+
+	originalURL, err := h.resolveURLUseCase.Execute(c.Context(), appurl.ResolveURLInput{
+		ShortCode: shortCode,
+		IpAddress: c.IP(),
+		UserAgent: string(c.Request().Header.UserAgent()),
+		Referer:   string(c.Request().Header.Referer()),
+	})
+
+	if err != nil {
+		if errors.Is(err, url.ErrURLNotFound) {
+			return c.Status(fiber.StatusNotFound).SendString("URL not found or has expired")
+		}
+		return c.Status(fiber.StatusInternalServerError).SendString("Internal server error")
+	}
+
+	c.Set("Cache-Control", "private, max-age=60")
+
+	return c.Redirect().To(originalURL)
 }

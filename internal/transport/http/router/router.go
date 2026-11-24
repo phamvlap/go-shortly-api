@@ -44,5 +44,8 @@ func Register(app *fiber.App, deps Dependencies) {
 	urlRouter.Get("/:id", deps.URLHandler.GetURLDetails)
 	urlRouter.Delete("/:id", deps.URLHandler.DeleteURL)
 
+	// Route for resolving short URLs
+	app.Get("/:code", deps.URLHandler.ResolveURL)
+
 	_ = v1Router
 }

@@ -12,4 +12,5 @@ type URLRepository interface {
 	List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error)
 	GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error)
 	Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) error
+	ResolveByCCode(ctx context.Context, shortCode string) (*url.URL, error)
 }

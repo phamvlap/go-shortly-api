@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	appAuth "github.com/phamvlap/shortly-api/internal/application/auth"
@@ -118,10 +119,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	)
 	getProfileUseCase := appProfile.NewGetProfileUseCase(userRepository)
 
+	urlCache := redis.NewMultiTierURLCache(redisClient, 1*time.Minute)
+
 	createURLUseCase := appUrl.NewCreateURLUseCase(urlRepository)
 	listURLsUseCase := appUrl.NewListURLsUseCase(urlRepository)
 	getURLDetailsUseCase := appUrl.NewGetURLDetailsUseCase(urlRepository)
 	deleteURLUseCase := appUrl.NewDeleteURLUseCase(urlRepository)
+	resolveURLUseCase := appUrl.NewResolveURLUseCase(urlRepository, urlCache, nil)
 
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
@@ -134,7 +138,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	profileHandler := handler.NewProfileHandler(getProfileUseCase)
 
 	authMiddleware := middleware.NewAuthMiddleware(jwtAuth)
-	urlHandler := handler.NewURLHandler(createURLUseCase, listURLsUseCase, getURLDetailsUseCase, deleteURLUseCase)
+	urlHandler := handler.NewURLHandler(
+		createURLUseCase,
+		listURLsUseCase,
+		getURLDetailsUseCase,
+		deleteURLUseCase,
+		resolveURLUseCase,
+	)
 
 	app := http.NewServer(
 		healthHandler,

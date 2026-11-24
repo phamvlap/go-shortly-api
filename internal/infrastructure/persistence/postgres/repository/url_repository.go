@@ -86,3 +86,16 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 	urlEntity := mapper.ToURLEntity(&urlModel)
 	return urlEntity, nil
 }
+
+func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) error {
+	rowsAffected, err := gorm.G[model.URLModel](r.db).Where("user_id = ? AND id = ?", userID, urlID).Delete(ctx)
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return url.ErrURLNotFound
+	}
+
+	return nil
+}

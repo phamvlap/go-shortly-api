@@ -16,13 +16,20 @@ type URLHandler struct {
 	createURLUseCase     *appurl.CreateURLUseCase
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
+	deletedURLUseCase    *appurl.DeleteURLUseCase
 }
 
-func NewURLHandler(createURLUseCase *appurl.CreateURLUseCase, listURLsUseCase *appurl.ListURLsUseCase, getURLDetailsUseCase *appurl.GetURLDetailsUseCase) *URLHandler {
+func NewURLHandler(
+	createURLUseCase *appurl.CreateURLUseCase,
+	listURLsUseCase *appurl.ListURLsUseCase,
+	getURLDetailsUseCase *appurl.GetURLDetailsUseCase,
+	deletedURLUseCase *appurl.DeleteURLUseCase,
+) *URLHandler {
 	return &URLHandler{
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
+		deletedURLUseCase:    deletedURLUseCase,
 	}
 }
 
@@ -146,4 +153,40 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 
 	shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
 	return c.Status(fiber.StatusOK).JSON(response.ToGetURLDetailsResponse(urlEntity, shortURL))
+}
+
+// @Summary Delete a short URL
+// @Description Delete a specific short URL for the authenticated user
+// @Tags URL
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "URL ID"
+// @Success 204 "No Content"
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 404 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/urls/{id} [delete]
+func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
+	urlIDParam := c.Params("id")
+	urlID, err := uuid.Parse(urlIDParam)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid URL ID")
+	}
+
+	principal, err := middleware.PrincipalFrom(c)
+	if err != nil {
+		return err
+	}
+
+	err = h.deletedURLUseCase.Execute(c.Context(), appurl.DeleteURLInput{
+		UserID: principal.UserID,
+		UrlID:  urlID,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }

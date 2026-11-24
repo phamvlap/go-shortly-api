@@ -42,6 +42,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	urlRouter.Post("/", deps.URLHandler.CreateURL)
 	urlRouter.Get("/", deps.URLHandler.ListURLs)
 	urlRouter.Get("/:id", deps.URLHandler.GetURLDetails)
+	urlRouter.Delete("/:id", deps.URLHandler.DeleteURL)
 
 	_ = v1Router
 }

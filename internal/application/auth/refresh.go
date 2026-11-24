@@ -66,9 +66,10 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	var deferredErr error
 	var newRaw string
 	var userEntity *user.User
+	var newRefreshToken *refresh_token.RefreshToken
 
 	err = uc.tx.Do(ctx, func(ctx context.Context) error {
-		now := time.Now()
+		now := time.Now().UTC()
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(ctx, hashedToken)
 
 		if errors.Is(err, refresh_token.ErrNotFound) {
@@ -103,11 +104,11 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			return err
 		}
 
-		newRefreshToken, err := refresh_token.NewRefreshToken(
+		newRefreshToken, err = refresh_token.NewRefreshToken(
 			userEntity.ID,
 			curRefreshToken.FamilyID,
 			newHash,
-			time.Now().Add(time.Duration(uc.refreshTokenTTL)*time.Second),
+			time.Now().UTC().Add(uc.refreshTokenTTL),
 		)
 		if err != nil {
 			return err
@@ -140,6 +141,6 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		ExpiresIn:             accessToken.ExpiresIn,
 		IssuedAt:              accessToken.IssuedAt,
 		ExpiresAt:             accessToken.ExpiredAt,
-		RefreshTokenExpiresAt: time.Now().Add(time.Duration(uc.refreshTokenTTL) * time.Second).Unix(),
+		RefreshTokenExpiresAt: newRefreshToken.ExpiresAt.Unix(),
 	}, nil
 }

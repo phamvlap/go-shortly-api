@@ -14,7 +14,7 @@ import (
 
 const (
 	defaultShortCodeLength = 7
-	defaultTTL             = 24 * 7 * 3600 // 7 days in seconds
+	defaultTTL             = 7 * 24 * time.Hour
 	maxRetries             = 5
 )
 
@@ -34,6 +34,7 @@ func NewCreateURLUseCase(urlRepository ports.URLRepository) *CreateURLUseCase {
 }
 
 func (uc *CreateURLUseCase) Execute(ctx context.Context, input *CreateURLInput) (*url.URL, error) {
+	// Validate the input using the validator package
 	validate := validator.New()
 	if err := validate.Struct(input); err != nil {
 		return nil, err
@@ -51,7 +52,7 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input *CreateURLInput) 
 		}
 
 		// Create a new URL entity
-		expiresAt := time.Now().Add(time.Duration(defaultTTL))
+		expiresAt := time.Now().UTC().Add(defaultTTL)
 		urlEntity, err := url.NewURL(input.UserID, shortCode, input.OriginalURL, &expiresAt)
 		if err != nil {
 			return nil, err
@@ -68,8 +69,10 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input *CreateURLInput) 
 			continue
 		}
 
+		// If the error is not related to short code collision, return the error
 		return nil, err
 	}
 
+	// If we reach here, it means we exhausted the maximum number of retries
 	return nil, url.ErrExhaustedRetries
 }

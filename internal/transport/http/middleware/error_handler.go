@@ -7,6 +7,7 @@ import (
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/auth"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
@@ -33,10 +34,10 @@ func mapKindToHTTPStatus(kind apperrors.Kind) int {
 
 func mapDomainError(err error) (int, string, string, bool) {
 	switch {
-	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refresh_token.ErrNotFound), errors.Is(err, verification_code.ErrNotFound):
+	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refresh_token.ErrNotFound), errors.Is(err, verification_code.ErrNotFound), errors.Is(err, url.ErrURLNotFound):
 		return fiber.StatusNotFound, "not_found", err.Error(), true
 
-	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists):
+	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists), errors.Is(err, url.ErrShortCodeAlreadyExists):
 		return fiber.StatusConflict, "already_exists", err.Error(), true
 
 	case errors.Is(err, user.ErrEmailAlreadyVerified):

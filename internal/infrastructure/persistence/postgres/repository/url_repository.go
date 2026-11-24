@@ -73,3 +73,16 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 
 	return urlEntities, total, nil
 }
+
+func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error) {
+	urlModel, err := gorm.G[model.URLModel](r.db).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, url.ErrURLNotFound
+		}
+		return nil, err
+	}
+
+	urlEntity := mapper.ToURLEntity(&urlModel)
+	return urlEntity, nil
+}

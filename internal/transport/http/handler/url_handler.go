@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"fmt"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/request"
@@ -10,14 +13,16 @@ import (
 )
 
 type URLHandler struct {
-	createURLUseCase *appurl.CreateURLUseCase
-	listURLsUseCase  *appurl.ListURLsUseCase
+	createURLUseCase     *appurl.CreateURLUseCase
+	listURLsUseCase      *appurl.ListURLsUseCase
+	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
 }
 
-func NewURLHandler(createURLUseCase *appurl.CreateURLUseCase, listURLsUseCase *appurl.ListURLsUseCase) *URLHandler {
+func NewURLHandler(createURLUseCase *appurl.CreateURLUseCase, listURLsUseCase *appurl.ListURLsUseCase, getURLDetailsUseCase *appurl.GetURLDetailsUseCase) *URLHandler {
 	return &URLHandler{
-		createURLUseCase: createURLUseCase,
-		listURLsUseCase:  listURLsUseCase,
+		createURLUseCase:     createURLUseCase,
+		listURLsUseCase:      listURLsUseCase,
+		getURLDetailsUseCase: getURLDetailsUseCase,
 	}
 }
 
@@ -102,4 +107,43 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 	pageResponse := pagination.BuildPageNumberResponse(items, total, params, c.OriginalURL())
 
 	return c.Status(fiber.StatusOK).JSON(pageResponse)
+}
+
+// @Summary Get URL details
+// @Description Get details of a specific short URL for the authenticated user
+// @Tags URL
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path string true "URL ID"
+// @Success 200 {object} response.GetURLDetailsResponse
+// @Failure 400 {object} response.ErrorResponse
+// @Failure 404 {object} response.ErrorResponse
+// @Failure 500 {object} response.ErrorResponse
+// @Router /api/v1/urls/{id} [get]
+func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
+	urlIDParam := c.Params("id")
+	urlID, err := uuid.Parse(urlIDParam)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid URL ID")
+	}
+
+	principal, err := middleware.PrincipalFrom(c)
+	if err != nil {
+		return err
+	}
+
+	urlEntity, err := h.getURLDetailsUseCase.Execute(c.Context(), appurl.GetURLDetailsInput{
+		UserID: principal.UserID,
+		UrlID:  urlID,
+	})
+
+	fmt.Printf("err: %v\n", err)
+
+	if err != nil {
+		return err
+	}
+
+	shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
+	return c.Status(fiber.StatusOK).JSON(response.ToGetURLDetailsResponse(urlEntity, shortURL))
 }

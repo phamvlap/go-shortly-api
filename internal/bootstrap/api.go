@@ -120,6 +120,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 
 	createURLUseCase := appUrl.NewCreateURLUseCase(urlRepository)
 	listURLsUseCase := appUrl.NewListURLsUseCase(urlRepository)
+	getURLDetailsUseCase := appUrl.NewGetURLDetailsUseCase(urlRepository)
 
 	authHandler := handler.NewAuthHandler(
 		getStartedUseCase,
@@ -132,7 +133,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	profileHandler := handler.NewProfileHandler(getProfileUseCase)
 
 	authMiddleware := middleware.NewAuthMiddleware(jwtAuth)
-	urlHandler := handler.NewURLHandler(createURLUseCase, listURLsUseCase)
+	urlHandler := handler.NewURLHandler(createURLUseCase, listURLsUseCase, getURLDetailsUseCase)
 
 	app := http.NewServer(
 		healthHandler,

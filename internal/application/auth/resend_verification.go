@@ -2,11 +2,9 @@ package auth
 
 import (
 	"context"
-	"time"
 
-	"github.com/go-playground/validator/v10"
-	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 )
 
@@ -36,10 +34,8 @@ func NewResendVerificationUseCase(
 }
 
 func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVerificationInput) error {
-	validate := validator.New()
-	err := validate.Struct(input)
-	if err != nil {
-		return apperrors.ValidationError("validation failed", err)
+	if err := validate.Struct(input); err != nil {
+		return err
 	}
 
 	// TODO: Check cooldown period for resending verification email
@@ -61,7 +57,7 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 		[]byte(uc.secretKey),
 		userEntity.ID,
 		verification_code.PurposeEmailVerification,
-		10*time.Minute,
+		verificationCodeTTL,
 	)
 	if err != nil {
 		return err

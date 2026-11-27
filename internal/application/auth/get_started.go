@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/go-playground/validator/v10"
-	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
 
@@ -26,11 +25,8 @@ func NewGetStartedUseCase(userRepository ports.UserRepository) *GetStartedUseCas
 
 func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput) (*user.User, error) {
 	// Validate the input
-	validate := validator.New()
-	err := validate.Struct(input)
-
-	if err != nil {
-		return nil, apperrors.ValidationError("validation failed", err)
+	if err := validate.Struct(input); err != nil {
+		return nil, err
 	}
 
 	// Check if the user already exists

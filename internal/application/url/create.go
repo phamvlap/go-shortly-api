@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/random"
 )
@@ -34,8 +34,6 @@ func NewCreateURLUseCase(urlRepository ports.URLRepository) *CreateURLUseCase {
 }
 
 func (uc *CreateURLUseCase) Execute(ctx context.Context, input *CreateURLInput) (*url.URL, error) {
-	// Validate the input using the validator package
-	validate := validator.New()
 	if err := validate.Struct(input); err != nil {
 		return nil, err
 	}

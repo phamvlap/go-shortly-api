@@ -3,24 +3,21 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/mail"
-	"time"
 	"unicode/utf8"
 
-	"github.com/go-playground/validator/v10"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/random"
 )
 
 const (
-	UsernameLength      = 8
-	MaxUsernameRetries  = 5
-	VerificationCodeTTL = 10 * time.Minute
-	MinPasswordLength   = 8
-	MaxPasswordLength   = 72
+	defaultUsernameLength        = 8
+	maxUsernameGenerationRetries = 5
 )
 
 type RegisterInput struct {
@@ -53,11 +50,8 @@ func NewRegisterUseCase(
 }
 
 func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*user.User, error) {
-	// Validate the input
-	validate := validator.New()
-	err := validate.Struct(input)
-	if err != nil {
-		return nil, apperrors.ValidationError("validation failed", err)
+	if err := validate.Struct(input); err != nil {
+		return nil, err
 	}
 
 	email := input.Email
@@ -69,8 +63,8 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 	}
 
 	// Validate the password length
-	if utf8.RuneCountInString(password) < MinPasswordLength || len(password) > MaxPasswordLength {
-		return nil, apperrors.ValidationError("password must be between 8 and 72 characters", nil)
+	if utf8.RuneCountInString(password) < minPasswordLength || len(password) > maxPasswordLength {
+		return nil, apperrors.ValidationError(fmt.Sprintf("password must be between %d and %d characters", minPasswordLength, maxPasswordLength), nil)
 	}
 
 	// Check if the email already exists in the repository
@@ -90,9 +84,9 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 
 	var createdUser *user.User
 
-	for attempt := 0; attempt < MaxUsernameRetries; attempt++ {
+	for attempt := 0; attempt < maxUsernameGenerationRetries; attempt++ {
 		// Generate a random username
-		candidateUsername, err := random.GenerateRandomString("", UsernameLength)
+		candidateUsername, err := random.GenerateRandomString("", defaultUsernameLength)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +118,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 	}
 
 	if createdUser == nil {
-		return nil, err
+		return nil, user.ErrExhaustedRetries
 	}
 
 	// Generate a verification code for email verification
@@ -132,7 +126,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		uc.secretKey,
 		createdUser.ID,
 		verification_code.PurposeEmailVerification,
-		VerificationCodeTTL,
+		verificationCodeTTL,
 	)
 	if err != nil {
 		return nil, err

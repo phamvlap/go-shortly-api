@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
@@ -60,10 +60,8 @@ func NewLoginUseCase(
 }
 
 func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOutput, error) {
-	// Validate the input
-	validate := validator.New()
 	if err := validate.Struct(input); err != nil {
-		return nil, apperrors.ValidationError("validation failed", err)
+		return nil, err
 	}
 
 	// Find the user by email

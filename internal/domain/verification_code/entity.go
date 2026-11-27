@@ -30,6 +30,14 @@ type VerificationCode struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+func (vc *VerificationCode) IsUsed() bool {
+	return vc.UsedAt != nil
+}
+
+func (vc *VerificationCode) IsExpired() bool {
+	return time.Now().UTC().After(vc.ExpiresAt)
+}
+
 func generateCode() (string, error) {
 	num, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {

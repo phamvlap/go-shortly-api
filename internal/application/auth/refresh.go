@@ -5,9 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/go-playground/validator/v10"
-	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
@@ -52,12 +51,8 @@ func NewRefreshUseCase(
 }
 
 func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*RefreshOutput, error) {
-	// Validate the input
-	validate := validator.New()
-	err := validate.Struct(input)
-
-	if err != nil {
-		return nil, apperrors.ValidationError("validation failed", err)
+	if err := validate.Struct(input); err != nil {
+		return nil, err
 	}
 
 	// Hash the raw refresh token
@@ -68,7 +63,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	var userEntity *user.User
 	var newRefreshToken *refresh_token.RefreshToken
 
-	err = uc.tx.Do(ctx, func(ctx context.Context) error {
+	err := uc.tx.Do(ctx, func(ctx context.Context) error {
 		now := time.Now().UTC()
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(ctx, hashedToken)
 

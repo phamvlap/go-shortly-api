@@ -10,10 +10,10 @@ import (
 	"net/mail"
 	"time"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 )
@@ -42,11 +42,8 @@ func NewVerifyEmailUseCase(
 }
 
 func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInput) error {
-	// Validate the input
-	validate := validator.New()
-	err := validate.Struct(input)
-	if err != nil {
-		return apperrors.ValidationError("validation failed", err)
+	if err := validate.Struct(input); err != nil {
+		return err
 	}
 
 	email := input.Email
@@ -77,7 +74,7 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 		return verification_code.ErrNotFound
 	}
 
-	if activeCodeEntity.UsedAt != nil || time.Now().UTC().After(activeCodeEntity.ExpiresAt) {
+	if activeCodeEntity.IsUsed() || activeCodeEntity.IsExpired() {
 		return verification_code.ErrExpiredOrUsed
 	}
 

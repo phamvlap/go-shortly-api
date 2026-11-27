@@ -6,6 +6,7 @@ var (
 	ErrEmailAlreadyExists    = errors.New("email already exists")
 	ErrUsernameAlreadyExists = errors.New("username already exists")
 	ErrUserNotFound          = errors.New("user not found")
+	ErrExhaustedRetries      = errors.New("exhausted retries for generating a unique username")
 	ErrEmailAlreadyVerified  = errors.New("email is already verified")
 	ErrInvalidEmail          = errors.New("invalid email")
 	ErrInvalidUsername       = errors.New("invalid username")

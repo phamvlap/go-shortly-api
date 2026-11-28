@@ -26,9 +26,7 @@ func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 	urlModel := mapper.ToURLModel(entity)
 	err := gorm.G[model.URLModel](r.db).Create(ctx, urlModel)
 	if err != nil {
-		var pgErr *pgconn.PgError
-
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 			if pgErr.ConstraintName == "idx_urls_short_code" {
 				return url.ErrShortCodeAlreadyExists
 			}

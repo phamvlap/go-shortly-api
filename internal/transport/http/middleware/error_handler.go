@@ -62,8 +62,7 @@ func mapDomainError(err error) (int, string, string, bool) {
 
 func ErrorHandler(c fiber.Ctx, err error) error {
 	// Check if the error is an AppError
-	var appErr *apperrors.AppError
-	if errors.As(err, &appErr) {
+	if appErr, ok := errors.AsType[*apperrors.AppError](err); ok {
 		status := mapKindToHTTPStatus(appErr.Kind)
 
 		// Internal errors
@@ -91,8 +90,7 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	}
 
 	// Fiber errors
-	var fiberErr *fiber.Error
-	if errors.As(err, &fiberErr) {
+	if fiberErr, ok := errors.AsType[*fiber.Error](err); ok {
 		return c.Status(fiberErr.Code).JSON(response.ErrorResponse{
 			Code:    "http_error",
 			Message: fiberErr.Message,

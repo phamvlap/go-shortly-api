@@ -26,13 +26,11 @@ func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
 	err := gorm.G[model.UserModel](r.db).Create(ctx, userModel)
 
 	if err != nil {
-		var pgErr *pgconn.PgError
-
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			if pgErr.ConstraintName == "idx_email_active" {
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+			switch pgErr.ConstraintName {
+			case "idx_email_active":
 				return user.ErrEmailAlreadyExists
-
-			} else if pgErr.ConstraintName == "idx_username_active" {
+			case "idx_username_active":
 				return user.ErrUsernameAlreadyExists
 			}
 		}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
+	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
 )
 
@@ -44,6 +45,10 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
 		return err
+	}
+
+	if userEntity.IsSuspended() {
+		return user.ErrUserSuspended
 	}
 
 	// Invalidate any existing active verification codes for the user

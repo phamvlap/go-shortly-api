@@ -41,6 +41,8 @@ func (h *ProfileHandler) GetProfile(c fiber.Ctx) error {
 		ID:              user.ID,
 		Email:           user.Email,
 		Username:        user.Username,
+		Status:          string(user.Status),
+		SuspendedAt:     user.SuspendedAt,
 		EmailVerified:   user.IsEmailVerified(),
 		EmailVerifiedAt: user.EmailVerifiedAt,
 		CreatedAt:       user.CreatedAt,

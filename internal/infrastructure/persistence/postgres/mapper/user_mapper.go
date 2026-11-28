@@ -21,6 +21,8 @@ func ToUseModel(entity *user.User) *model.UserModel {
 		Password:        entity.Password,
 		IsSuperUser:     entity.IsSuperUser,
 		EmailVerifiedAt: entity.EmailVerifiedAt,
+		Status:          entity.Status,
+		SuspendedAt:     entity.SuspendedAt,
 	}
 }
 
@@ -36,6 +38,8 @@ func ToUserEntity(model *model.UserModel) *user.User {
 		Password:        model.Password,
 		IsSuperUser:     model.IsSuperUser,
 		EmailVerifiedAt: model.EmailVerifiedAt,
+		Status:          model.Status,
+		SuspendedAt:     model.SuspendedAt,
 		CreatedAt:       model.CreatedAt,
 		UpdatedAt:       model.UpdatedAt,
 	}

@@ -53,5 +53,17 @@ func (u *User) IsEmailVerified() bool {
 }
 
 func (u *User) IsSuspended() bool {
-	return u.Status == StatusSuspended && u.SuspendedAt != nil
+	return u.Status == StatusSuspended
+}
+
+func (u *User) Suspend(at time.Time) {
+	u.Status = StatusSuspended
+	u.SuspendedAt = &at
+	u.UpdatedAt = at
+}
+
+func (u *User) Activate(at time.Time) {
+	u.Status = StatusActive
+	u.SuspendedAt = nil
+	u.UpdatedAt = at
 }

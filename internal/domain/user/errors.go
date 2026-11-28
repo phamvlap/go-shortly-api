@@ -8,6 +8,7 @@ var (
 	ErrUserNotFound          = errors.New("user not found")
 	ErrExhaustedRetries      = errors.New("exhausted retries for generating a unique username")
 	ErrEmailAlreadyVerified  = errors.New("email is already verified")
+	ErrUserSuspended         = errors.New("user is suspended")
 	ErrInvalidEmail          = errors.New("invalid email")
 	ErrInvalidUsername       = errors.New("invalid username")
 	ErrInvalidPassword       = errors.New("invalid password")

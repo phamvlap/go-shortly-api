@@ -10,6 +10,7 @@ type GetStartedResponse struct {
 	ID              *string    `json:"id"`
 	Email           string     `json:"email"`
 	IsSuperUser     bool       `json:"is_superuser"`
+	Status          *string    `json:"status"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 }
 
@@ -19,15 +20,18 @@ func ToGetStartedResponse(email string, entity *user.User) GetStartedResponse {
 			ID:              nil,
 			Email:           email,
 			IsSuperUser:     false,
+			Status:          nil,
 			EmailVerifiedAt: nil,
 		}
 	}
 
 	userId := entity.ID.String()
+	status := string(entity.Status)
 	return GetStartedResponse{
 		ID:              &userId,
 		Email:           email,
 		IsSuperUser:     entity.IsSuperUser,
+		Status:          &status,
 		EmailVerifiedAt: entity.EmailVerifiedAt,
 	}
 }

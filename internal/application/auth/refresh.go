@@ -93,6 +93,11 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			return err
 		}
 
+		if userEntity.IsSuspended() {
+			deferredErr = user.ErrUserSuspended
+			return nil
+		}
+
 		var newHash []byte
 		newRaw, newHash, err = auth.GenerateOpaqueToken()
 		if err != nil {

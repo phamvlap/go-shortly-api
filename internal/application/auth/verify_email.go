@@ -60,6 +60,10 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 		return err
 	}
 
+	if userEntity.IsSuspended() {
+		return user.ErrUserSuspended
+	}
+
 	// Check if the user's email is already verified
 	if userEntity.IsEmailVerified() {
 		return user.ErrEmailAlreadyVerified

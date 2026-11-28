@@ -57,6 +57,10 @@ func UnauthorizedError(code string, message string, err error) *AppError {
 	return NewAppError(KindUnauthorized, code, message, err)
 }
 
+func ForbiddenError(code string, message string, err error) *AppError {
+	return NewAppError(KindForbidden, code, message, err)
+}
+
 func ValidationError(message string, err error, details ...FieldError) *AppError {
 	return NewAppError(KindValidation, "validation_failed", message, err, details...)
 }

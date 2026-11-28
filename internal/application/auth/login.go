@@ -78,6 +78,10 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 		return nil, apperrors.UnauthorizedError("invalid_credentials", "invalid email or password", err)
 	}
 
+	if userEntity.IsSuspended() {
+		return nil, user.ErrUserSuspended
+	}
+
 	// Issue a new access token
 	accessToken, err := uc.jwtAuth.Issue(userEntity.ID)
 	if err != nil {

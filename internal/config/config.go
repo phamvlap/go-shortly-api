@@ -51,6 +51,10 @@ type RedisConfig struct {
 	TLSEnabled bool
 }
 
+func (c RedisConfig) GetAddress() string {
+	return fmt.Sprintf("%s:%s", c.Host, c.Port)
+}
+
 type AuthConfig struct {
 	JWTSecretKey    string
 	JWTIssuer       string

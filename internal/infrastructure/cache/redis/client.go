@@ -8,16 +8,16 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func constructRedisURL(host string, port string, password string, db int, username string, tlsEnabled bool) string {
+func constructRedisURL(addr string, password string, db int, username string, tlsEnabled bool) string {
 	protocol := "redis"
 	if tlsEnabled {
 		protocol = "rediss"
 	}
-	return protocol + "://" + username + ":" + password + "@" + host + ":" + port + "/" + fmt.Sprintf("%d", db)
+	return protocol + "://" + username + ":" + password + "@" + addr + "/" + fmt.Sprintf("%d", db)
 }
 
-func NewClient(host string, port string, password string, db int, username string, tlsEnabled bool) (*redis.Client, error) {
-	redisURL := constructRedisURL(host, port, password, db, username, tlsEnabled)
+func NewClient(addr string, password string, db int, username string, tlsEnabled bool) (*redis.Client, error) {
+	redisURL := constructRedisURL(addr, password, db, username, tlsEnabled)
 	options, err := redis.ParseURL(redisURL)
 
 	if err != nil {

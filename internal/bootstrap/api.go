@@ -38,8 +38,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	}
 
 	redisClient, redisErr := redis.NewClient(
-		config.Redis.Host,
-		config.Redis.Port,
+		config.Redis.GetAddress(),
 		config.Redis.Password,
 		config.Redis.DB,
 		config.Redis.Username,
@@ -67,7 +66,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	urlRepository := repository.NewURLRepository(conn)
 
 	passwordHasher := infraAuth.NewBcryptHasher()
-	asynqClient := queue.NewClient(config.Redis.Host+":"+config.Redis.Port, config.Redis.Username, config.Redis.Password, config.Redis.DB)
+	asynqClient := queue.NewClient(config.Redis.GetAddress(), config.Redis.Username, config.Redis.Password, config.Redis.DB)
 	taskProducer := queue.NewProducer(asynqClient)
 
 	jwtAuth := infraAuth.NewJWTAuth(

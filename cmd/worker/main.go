@@ -18,7 +18,7 @@ func main() {
 
 	server := asynq.NewServer(
 		asynq.RedisClientOpt{
-			Addr:     cfg.Redis.Host + ":" + cfg.Redis.Port,
+			Addr:     cfg.Redis.GetAddress(),
 			Username: cfg.Redis.Username,
 			Password: cfg.Redis.Password,
 			DB:       cfg.Redis.DB,

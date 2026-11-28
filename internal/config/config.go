@@ -9,11 +9,21 @@ import (
 )
 
 type Config struct {
-	App    AppConfig
-	DB     DatabaseConfig
-	Redis  RedisConfig
-	Resend ResendConfig
-	Auth   AuthConfig
+	App     AppConfig
+	DB      DatabaseConfig
+	Redis   RedisConfig
+	Resend  ResendConfig
+	Auth    AuthConfig
+	Swagger SwaggerConfig
+}
+
+type SwaggerConfig struct {
+	Enabled       bool
+	Path          string
+	Host          string
+	BasePath      string
+	PersistAuth   bool
+	FilterEnabled bool
 }
 
 type AppConfig struct {
@@ -99,12 +109,22 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	appEnv := getEnv("APP_ENV", "development")
+
 	cfg := &Config{
 		App: AppConfig{
 			Name:      getEnv("APP_NAME", "shortly-api"),
 			Port:      getEnv("APP_PORT", "8080"),
-			Env:       getEnv("APP_ENV", "development"),
+			Env:       appEnv,
 			SecretKey: getEnv("APP_SECRET_KEY", "default_secret_key"),
+		},
+		Swagger: SwaggerConfig{
+			Enabled:       getEnvAsBool("SWAGGER_ENABLED", appEnv != "production"),
+			Path:          getEnv("SWAGGER_PATH", "/swagger/*"),
+			Host:          getEnv("SWAGGER_HOST", ""),
+			BasePath:      getEnv("SWAGGER_BASE_PATH", "/"),
+			PersistAuth:   getEnvAsBool("SWAGGER_PERSIST_AUTH", true),
+			FilterEnabled: getEnvAsBool("SWAGGER_FILTER_ENABLED", true),
 		},
 		DB: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),

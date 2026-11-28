@@ -4,12 +4,15 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
+	"github.com/phamvlap/shortly-api/internal/config"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/router"
 )
 
 func NewServer(
+	appCfg config.AppConfig,
+	swaggerCfg config.SwaggerConfig,
 	healthHandler *handler.HealthHandler,
 	authHandler *handler.AuthHandler,
 	profileHandler *handler.ProfileHandler,
@@ -33,6 +36,8 @@ func NewServer(
 
 	// Register routes
 	router.Register(app, router.Dependencies{
+		AppConfig:      appCfg,
+		SwaggerConfig:  swaggerCfg,
 		HealthHandler:  healthHandler,
 		AuthHandler:    authHandler,
 		ProfileHandler: profileHandler,

@@ -34,18 +34,16 @@ func NewAuthHandler(
 	}
 }
 
-// GetStarted godoc
-//
-// @Summary Get started with the application
-// @Description Get started with the application by providing an email address
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param getStartedRequest body request.GetStartedRequest true "Get Started Request"
-// @Success 200 {object} response.GetStartedResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/get-started [post]
+// @Summary		Get started with the application
+// @Description	Get started with the application by providing an email address
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			getStartedRequest	body		request.GetStartedRequest	true	"Get Started Request"
+// @Success		200					{object}	response.GetStartedResponse
+// @Failure		400					{object}	response.ErrorResponse
+// @Failure		500					{object}	response.ErrorResponse
+// @Router			/api/v1/auth/get-started [post]
 func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
 	body := new(request.GetStartedRequest)
 
@@ -64,18 +62,17 @@ func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(response.ToGetStartedResponse(body.Email, user))
 }
 
-// Register godoc
-//
-// @Summary Register a new user
-// @Description Register a new user with email and password
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param registerRequest body request.RegisterRequest true "Register Request"
-// @Success 201 {object} response.UserResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/register [post]
+// @Summary		Register a new user
+// @Description	Register a new user with email and password
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			registerRequest	body		request.RegisterRequest	true	"Register Request"
+// @Success		201				{object}	response.UserResponse
+// @Failure		400				{object}	response.ErrorResponse
+// @Failure		409				{object}	response.ErrorResponse
+// @Failure		500				{object}	response.ErrorResponse
+// @Router			/api/v1/auth/register [post]
 func (h *AuthHandler) Register(c fiber.Ctx) error {
 	body := new(request.RegisterRequest)
 
@@ -95,18 +92,17 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(response.ToUserResponse(user))
 }
 
-// VerifyEmail godoc
-//
-// @Summary Verify user's email
-// @Description Verify user's email using a verification token
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param verifyEmailRequest body request.VerifyEmailRequest true "Verify Email Request"
-// @Success 200 {object} response.VerifyEmailResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/verify-email [post]
+// @Summary		Verify user's email
+// @Description	Verify user's email using a verification token
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			verifyEmailRequest	body		request.VerifyEmailRequest	true	"Verify Email Request"
+// @Success		200					{object}	response.VerifyEmailResponse
+// @Failure		400					{object}	response.ErrorResponse
+// @Failure		404					{object}	response.ErrorResponse
+// @Failure		500					{object}	response.ErrorResponse
+// @Router			/api/v1/auth/verify-email [post]
 func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 	body := new(request.VerifyEmailRequest)
 
@@ -128,18 +124,17 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 	})
 }
 
-// ResendVerificationEmail godoc
-//
-// @Summary Resend verification email
-// @Description Resend verification email to the user
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param resendVerificationRequest body request.ResendVerificationRequest true "Resend Verification Request"
-// @Success 200 {object} response.ResendVerificationResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/resend-verification [post]
+// @Summary		Resend verification email
+// @Description	Resend verification email to the user
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			resendVerificationRequest	body		request.ResendVerificationRequest	true	"Resend Verification Request"
+// @Success		200							{object}	response.ResendVerificationResponse
+// @Failure		400							{object}	response.ErrorResponse
+// @Failure		404							{object}	response.ErrorResponse
+// @Failure		500							{object}	response.ErrorResponse
+// @Router			/api/v1/auth/resend-verification [post]
 func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
 	body := new(request.ResendVerificationRequest)
 
@@ -156,18 +151,18 @@ func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
 	})
 }
 
-// Login godoc
-//
-// @Summary Login a user
-// @Description Login a user with email and password
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param loginRequest body request.LoginRequest true "Login Request"
-// @Success 200 {object} response.LoginResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/login [post]
+// @Summary		Login a user
+// @Description	Login a user with email and password
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			loginRequest	body		request.LoginRequest	true	"Login Request"
+// @Success		200				{object}	response.LoginResponse
+// @Failure		400				{object}	response.ErrorResponse
+// @Failure		401				{object}	response.ErrorResponse
+// @Failure		403				{object}	response.ErrorResponse
+// @Failure		500				{object}	response.ErrorResponse
+// @Router			/api/v1/auth/login [post]
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	body := new(request.LoginRequest)
 
@@ -194,18 +189,17 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	})
 }
 
-// Refresh godoc
-//
-// @Summary Refresh access token
-// @Description Refresh access token using a refresh token
-// @Tags Auth
-// @Accept json
-// @Produce json
-// @Param refreshRequest body request.RefreshRequest true "Refresh Request"
-// @Success 200 {object} response.RefreshResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/auth/refresh [post]
+// @Summary		Refresh access token
+// @Description	Refresh access token using a refresh token
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			refreshRequest	body		request.RefreshRequest	true	"Refresh Request"
+// @Success		200				{object}	response.RefreshResponse
+// @Failure		400				{object}	response.ErrorResponse
+// @Failure		401				{object}	response.ErrorResponse
+// @Failure		500				{object}	response.ErrorResponse
+// @Router			/api/v1/auth/refresh [post]
 func (h *AuthHandler) Refresh(c fiber.Ctx) error {
 	body := new(request.RefreshRequest)
 

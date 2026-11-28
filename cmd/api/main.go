@@ -6,22 +6,20 @@ import (
 	"github.com/phamvlap/shortly-api/internal/bootstrap"
 	"github.com/phamvlap/shortly-api/internal/config"
 
-	_ "ariga.io/atlas-provider-gorm/gormschema"      // Import the GORM Atlas provider
-	_ "github.com/phamvlap/shortly-api/cmd/api/docs" // Import the generated Swagger docs
+	_ "ariga.io/atlas-provider-gorm/gormschema" // Import the GORM Atlas provider
 )
 
-// @title Shortly API
-// @version 1.0
-// @description This is a simple API for the Shortly application.
-// @termsOfService http://swagger.io/terms/
+//	@title			Shortly API
+//	@version		1.0
+//	@description	This is a simple API for the Shortly application.
+//	@termsOfService	http://swagger.io/terms/
 
-// @host localhost:8080
-// @BasePath /
+//	@BasePath	/
 
-// @securityDefinitions.apikey BearerAuth
-// @in header
-// @name Authorization
-// @description Type "Bearer" followed by a space and then your JWT token. Example: "Bearer <token>"
+// @securityDefinitions.apikey	BearerAuth
+// @in							header
+// @name						Authorization
+// @description				Paste your JWT token (the "Bearer " prefix is added automatically if omitted).
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)

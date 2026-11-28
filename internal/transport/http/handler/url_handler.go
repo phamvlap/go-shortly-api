@@ -2,7 +2,6 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -38,17 +37,18 @@ func NewURLHandler(
 	}
 }
 
-// @Summary Create a new short URL
-// @Description Create a new short URL for the authenticated user
-// @Tags URL
-// @Security BearerAuth
-// @Accept json
-// @Produce json
-// @Param createURLRequest body request.CreateURLRequest true "Create URL Request"
-// @Success 201 {object} response.CreateURLResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/urls [post]
+// @Summary		Create a new short URL
+// @Description	Create a new short URL for the authenticated user
+// @Tags			URL
+// @Security		BearerAuth
+// @Accept			json
+// @Produce		json
+// @Param			createURLRequest	body		request.CreateURLRequest	true	"Create URL Request"
+// @Success		201					{object}	response.CreateURLResponse
+// @Failure		400					{object}	response.ErrorResponse
+// @Failure		401					{object}	response.ErrorResponse
+// @Failure		500					{object}	response.ErrorResponse
+// @Router			/api/v1/urls [post]
 func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 	var body request.CreateURLRequest
 
@@ -75,18 +75,18 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(response.ToCreateURLResponse(urlEntity, shortURL))
 }
 
-// @Summary List short URLs
-// @Description List short URLs for the authenticated user with pagination
-// @Tags URL
-// @Security BearerAuth
-// @Accept json
-// @Produce json
-// @Param page query int false "Page number" default(1)
-// @Param page_size query int false "Page size" default(10)
-// @Success 200 {object} response.PaginatedListURLResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/urls [get]
+// @Summary		List short URLs
+// @Description	List short URLs for the authenticated user with pagination
+// @Tags			URL
+// @Security		BearerAuth
+// @Produce		json
+// @Param			page		query		int	false	"Page number"	default(1)
+// @Param			page_size	query		int	false	"Page size"		default(10)
+// @Success		200			{object}	response.PaginatedListURLResponse
+// @Failure		400			{object}	response.ErrorResponse
+// @Failure		401			{object}	response.ErrorResponse
+// @Failure		500			{object}	response.ErrorResponse
+// @Router			/api/v1/urls [get]
 func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 	var params pagination.PageNumberParams
 	if err := c.Bind().Query(&params); err != nil {
@@ -121,18 +121,18 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(pageResponse)
 }
 
-// @Summary Get URL details
-// @Description Get details of a specific short URL for the authenticated user
-// @Tags URL
-// @Security BearerAuth
-// @Accept json
-// @Produce json
-// @Param id path string true "URL ID"
-// @Success 200 {object} response.GetURLDetailsResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 404 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/urls/{id} [get]
+// @Summary		Get URL details
+// @Description	Get details of a specific short URL for the authenticated user
+// @Tags			URL
+// @Security		BearerAuth
+// @Produce		json
+// @Param			id	path		string	true	"URL ID"
+// @Success		200	{object}	response.GetURLDetailsResponse
+// @Failure		400	{object}	response.ErrorResponse
+// @Failure		401	{object}	response.ErrorResponse
+// @Failure		404	{object}	response.ErrorResponse
+// @Failure		500	{object}	response.ErrorResponse
+// @Router			/api/v1/urls/{id} [get]
 func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 	urlIDParam := c.Params("id")
 	urlID, err := uuid.Parse(urlIDParam)
@@ -150,8 +150,6 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 		UrlID:  urlID,
 	})
 
-	fmt.Printf("err: %v\n", err)
-
 	if err != nil {
 		return err
 	}
@@ -160,18 +158,18 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(response.ToGetURLDetailsResponse(urlEntity, shortURL))
 }
 
-// @Summary Delete a short URL
-// @Description Delete a specific short URL for the authenticated user
-// @Tags URL
-// @Security BearerAuth
-// @Accept json
-// @Produce json
-// @Param id path string true "URL ID"
-// @Success 204 "No Content"
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 404 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/urls/{id} [delete]
+// @Summary		Delete a short URL
+// @Description	Delete a specific short URL for the authenticated user
+// @Tags			URL
+// @Security		BearerAuth
+// @Produce		json
+// @Param			id	path	string	true	"URL ID"
+// @Success		204	"No Content"
+// @Failure		400	{object}	response.ErrorResponse
+// @Failure		401	{object}	response.ErrorResponse
+// @Failure		404	{object}	response.ErrorResponse
+// @Failure		500	{object}	response.ErrorResponse
+// @Router			/api/v1/urls/{id} [delete]
 func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
 	urlIDParam := c.Params("id")
 	urlID, err := uuid.Parse(urlIDParam)
@@ -196,7 +194,15 @@ func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// ResolveURL handles the resolution of a short URL to its original URL.
+// @Summary		Resolve a short URL
+// @Description	Redirect to the original URL for a given short code
+// @Tags			URL
+// @Param			code	path	string	true	"Short code"
+// @Success		302		"Redirect to original URL"
+// @Failure		400		{string}	string	"Short code is required"
+// @Failure		404		{string}	string	"URL not found or has expired"
+// @Failure		500		{string}	string	"Internal server error"
+// @Router			/{code} [get]
 func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 	shortCode := c.Params("code")
 	if shortCode == "" {

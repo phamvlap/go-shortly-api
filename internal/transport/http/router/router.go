@@ -2,13 +2,15 @@ package router
 
 import (
 	"github.com/gofiber/fiber/v3"
+	"github.com/phamvlap/shortly-api/internal/config"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
-
-	swaggo "github.com/gofiber/contrib/v3/swaggo"
+	"github.com/phamvlap/shortly-api/internal/transport/http/swagger"
 )
 
 type Dependencies struct {
+	AppConfig      config.AppConfig
+	SwaggerConfig  config.SwaggerConfig
 	HealthHandler  *handler.HealthHandler
 	AuthHandler    *handler.AuthHandler
 	ProfileHandler *handler.ProfileHandler
@@ -17,7 +19,7 @@ type Dependencies struct {
 }
 
 func Register(app *fiber.App, deps Dependencies) {
-	app.Get("/swagger/*", swaggo.HandlerDefault)
+	swagger.Register(app, deps.AppConfig, deps.SwaggerConfig)
 
 	healthRouter := app.Group("/health")
 
@@ -46,6 +48,4 @@ func Register(app *fiber.App, deps Dependencies) {
 
 	// Route for resolving short URLs
 	app.Get("/:code", deps.URLHandler.ResolveURL)
-
-	_ = v1Router
 }

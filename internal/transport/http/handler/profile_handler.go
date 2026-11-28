@@ -17,15 +17,17 @@ func NewProfileHandler(getProfileUseCase *profile.GetProfileUseCase) *ProfileHan
 	}
 }
 
-// @Summary Get user profile
-// @Description Get the profile of the authenticated user
-// @Tags Profile
-// @Security BearerAuth
-// @Produce json
-// @Success 200 {object} response.GetProfileResponse
-// @Failure 400 {object} response.ErrorResponse
-// @Failure 500 {object} response.ErrorResponse
-// @Router /api/v1/users/me [get]
+// @Summary		Get user profile
+// @Description	Get the profile of the authenticated user
+// @Tags			Profile
+// @Security		BearerAuth
+// @Produce		json
+// @Success		200	{object}	response.GetProfileResponse
+// @Failure		400	{object}	response.ErrorResponse
+// @Failure		401	{object}	response.ErrorResponse
+// @Failure		404	{object}	response.ErrorResponse
+// @Failure		500	{object}	response.ErrorResponse
+// @Router			/api/v1/users/me [get]
 func (h *ProfileHandler) GetProfile(c fiber.Ctx) error {
 	principal, err := middleware.PrincipalFrom(c)
 	if err != nil {

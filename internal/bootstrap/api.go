@@ -147,6 +147,8 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 	)
 
 	app := http.NewServer(
+		config.App,
+		config.Swagger,
 		healthHandler,
 		authHandler,
 		profileHandler,

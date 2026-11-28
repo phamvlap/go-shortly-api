@@ -20,28 +20,24 @@ func NewHealthHandler(checkPostgres func(ctx context.Context) error, checkRedis 
 	}
 }
 
-// Health godoc
-//
-// @Summary Basic health check
-// @Description Check if the API service is running
-// @Tags Health
-// @Produce json
-// @Success 200 {object} response.HealthResponse
-// @Router /health [get]
+// @Summary		Basic health check
+// @Description	Check if the API service is running
+// @Tags			Health
+// @Produce		json
+// @Success		200	{object}	response.HealthResponse
+// @Router			/health [get]
 func (h *HealthHandler) Health(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(response.HealthResponse{
 		Status: "healthy",
 	})
 }
 
-// Live godoc
-//
-// @Summary Liveness probe
-// @Description Check if the API service is alive
-// @Tags Health
-// @Produce json
-// @Success 200 {object} response.LiveResponse
-// @Router /health/live [get]
+// @Summary		Liveness probe
+// @Description	Check if the API service is alive
+// @Tags			Health
+// @Produce		json
+// @Success		200	{object}	response.LiveResponse
+// @Router			/health/live [get]
 func (h *HealthHandler) Live(c fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(response.LiveResponse{
 		Status:    "alive",
@@ -49,15 +45,13 @@ func (h *HealthHandler) Live(c fiber.Ctx) error {
 	})
 }
 
-// Ready godoc
-//
-// @Summary Readiness probe
-// @Description Check if the API service and its dependencies (PostgreSQL, Redis) are ready to accept traffic
-// @Tags Health
-// @Produce json
-// @Success 200 {object} response.ReadyResponse
-// @Failure 503 {object} response.ReadyResponse
-// @Router /health/ready [get]
+// @Summary		Readiness probe
+// @Description	Check if the API service and its dependencies (PostgreSQL, Redis) are ready to accept traffic
+// @Tags			Health
+// @Produce		json
+// @Success		200	{object}	response.ReadyResponse
+// @Failure		503	{object}	response.ReadyResponse
+// @Router			/health/ready [get]
 func (h *HealthHandler) Ready(c fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(c.Context(), 5*time.Second)
 	defer cancel()

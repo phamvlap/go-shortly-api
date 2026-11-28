@@ -6,6 +6,13 @@ import (
 	"github.com/google/uuid"
 )
 
+type Status string
+
+const (
+	StatusActive    Status = "active"
+	StatusSuspended Status = "suspended"
+)
+
 type User struct {
 	ID              uuid.UUID  `json:"id"`
 	Email           string     `json:"email"`
@@ -13,6 +20,8 @@ type User struct {
 	Password        string     `json:"password"`
 	IsSuperUser     bool       `json:"is_superuser"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	Status          Status     `json:"status"`
+	SuspendedAt     *time.Time `json:"suspended_at"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
@@ -32,6 +41,8 @@ func NewUser(email string, username string, password string) (*User, error) {
 		Password:        password,
 		IsSuperUser:     false,
 		EmailVerifiedAt: nil,
+		Status:          StatusActive,
+		SuspendedAt:     nil,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}, nil
@@ -39,4 +50,8 @@ func NewUser(email string, username string, password string) (*User, error) {
 
 func (u *User) IsEmailVerified() bool {
 	return u.EmailVerifiedAt != nil
+}
+
+func (u *User) IsSuspended() bool {
+	return u.Status == StatusSuspended && u.SuspendedAt != nil
 }

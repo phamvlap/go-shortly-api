@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -26,6 +27,7 @@ type RegisterInput struct {
 }
 
 type RegisterUseCase struct {
+	txManager                  ports.TransactionManager
 	userRepository             ports.UserRepository
 	verificationCodeRepository ports.VerificationCodeRepository
 	passwordHasher             ports.PasswordHasher
@@ -34,6 +36,7 @@ type RegisterUseCase struct {
 }
 
 func NewRegisterUseCase(
+	txManager ports.TransactionManager,
 	userRepository ports.UserRepository,
 	verificationCodeRepository ports.VerificationCodeRepository,
 	passwordHasher ports.PasswordHasher,
@@ -41,11 +44,12 @@ func NewRegisterUseCase(
 	secretKey []byte,
 ) *RegisterUseCase {
 	return &RegisterUseCase{
+		txManager:                  txManager,
 		userRepository:             userRepository,
 		verificationCodeRepository: verificationCodeRepository,
 		passwordHasher:             passwordHasher,
 		taskProducer:               taskProducer,
-		secretKey:                  secretKey,
+		secretKey:                  bytes.Clone(secretKey),
 	}
 }
 
@@ -82,34 +86,50 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		return nil, err
 	}
 
-	var createdUser *user.User
+	var (
+		createdUser      *user.User
+		verificationCode string
+	)
 
-	for attempt := 0; attempt < maxUsernameGenerationRetries; attempt++ {
-		// Generate a random username
+	// Each attempt runs in its own transaction so a username collision rolls back cleanly
+	// instead of leaving a PostgreSQL transaction in an aborted state (25P02).
+	for range maxUsernameGenerationRetries {
 		candidateUsername, err := random.GenerateRandomString("", defaultUsernameLength)
 		if err != nil {
 			return nil, err
 		}
 
-		// Create a new user entity
 		userEntity, err := user.NewUser(email, candidateUsername, hashedPassword)
 		if err != nil {
 			return nil, err
 		}
 
-		// Attempt to create the user in the repository
-		err = uc.userRepository.Create(ctx, userEntity)
+		verificationCodeEntity, code, err := verification_code.NewVerificationCode(
+			uc.secretKey,
+			userEntity.ID,
+			verification_code.PurposeEmailVerification,
+			verificationCodeTTL,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		err = uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+			if err := uc.userRepository.Create(txCtx, userEntity); err != nil {
+				return err
+			}
+			return uc.verificationCodeRepository.Save(txCtx, verificationCodeEntity)
+		})
 		if err == nil {
 			createdUser = userEntity
+			verificationCode = code
 			break
 		}
 
-		// If the error is due to a duplicate email, return an error immediately
 		if errors.Is(err, user.ErrEmailAlreadyExists) {
 			return nil, user.ErrEmailAlreadyExists
 		}
 
-		// If the error is due to a duplicate username, we can retry with a new random username
 		if errors.Is(err, user.ErrUsernameAlreadyExists) {
 			continue
 		}
@@ -121,30 +141,16 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 		return nil, user.ErrExhaustedRetries
 	}
 
-	// Generate a verification code for email verification
-	verificationCodeEntity, code, err := verification_code.NewVerificationCode(
-		uc.secretKey,
-		createdUser.ID,
-		verification_code.PurposeEmailVerification,
-		verificationCodeTTL,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	// Save the verification code in the repository
-	if err := uc.verificationCodeRepository.Save(ctx, verificationCodeEntity); err != nil {
-		return nil, err
-	}
-
-	// Enqueue a task to send the registration verification email
-	uc.taskProducer.EnqueueRegisterVerificationEmailTask(
+	// Enqueue the email task only after the database transaction has committed.
+	if err := uc.taskProducer.EnqueueRegisterVerificationEmailTask(
 		ctx,
 		ports.RegisterVerificationEmailPayload{
 			Email: createdUser.Email,
-			Token: code,
+			Token: verificationCode,
 		},
-	)
+	); err != nil {
+		return nil, err
+	}
 
 	return createdUser, nil
 }

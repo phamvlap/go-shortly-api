@@ -30,7 +30,7 @@ type AppConfig struct {
 	Name      string
 	Port      string
 	Env       string
-	SecretKey string
+	SecretKey []byte
 }
 
 type DatabaseConfig struct {
@@ -56,7 +56,7 @@ func (c RedisConfig) GetAddress() string {
 }
 
 type AuthConfig struct {
-	JWTSecretKey    string
+	JWTSecretKey    []byte
 	JWTIssuer       string
 	JWTAudience     string
 	AccessTokenTTL  time.Duration
@@ -120,7 +120,7 @@ func Load() (*Config, error) {
 			Name:      getEnv("APP_NAME", "shortly-api"),
 			Port:      getEnv("APP_PORT", "8080"),
 			Env:       appEnv,
-			SecretKey: getEnv("APP_SECRET_KEY", "default_secret_key"),
+			SecretKey: []byte(getEnv("APP_SECRET_KEY", "default_secret_key")),
 		},
 		Swagger: SwaggerConfig{
 			Enabled:       getEnvAsBool("SWAGGER_ENABLED", appEnv != "production"),
@@ -151,7 +151,7 @@ func Load() (*Config, error) {
 			FromEmail: getEnv("RESEND_FROM_EMAIL", ""),
 		},
 		Auth: AuthConfig{
-			JWTSecretKey:    getEnv("AUTH_JWT_SECRET_KEY", "default_jwt_secret_key"),
+			JWTSecretKey:    []byte(getEnv("AUTH_JWT_SECRET_KEY", "default_jwt_secret_key")),
 			JWTIssuer:       getEnv("AUTH_JWT_ISSUER", "shortly-api"),
 			JWTAudience:     getEnv("AUTH_JWT_AUDIENCE", "shortly-api"),
 			AccessTokenTTL:  time.Duration(getEnvAsInt("AUTH_ACCESS_TOKEN_TTL", 15)) * time.Minute,

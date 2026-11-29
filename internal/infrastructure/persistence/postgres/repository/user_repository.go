@@ -23,7 +23,7 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 
 func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
 	userModel := mapper.ToUseModel(entity)
-	err := gorm.G[model.UserModel](r.db).Create(ctx, userModel)
+	err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Create(ctx, userModel)
 
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
@@ -44,7 +44,7 @@ func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
 }
 
 func (r *UserRepository) ExistsByEmail(ctx context.Context, email string) (bool, error) {
-	count, err := gorm.G[model.UserModel](r.db).Where("email = ?", email).Count(ctx, "id")
+	count, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("email = ?", email).Count(ctx, "id")
 	if err != nil {
 		return false, err
 	}
@@ -52,7 +52,7 @@ func (r *UserRepository) ExistsByEmail(ctx context.Context, email string) (bool,
 }
 
 func (r *UserRepository) FindByID(ctx context.Context, id uuid.UUID) (*user.User, error) {
-	userModel, err := gorm.G[model.UserModel](r.db).Where("id = ?", id).First(ctx)
+	userModel, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("id = ?", id).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, user.ErrUserNotFound
@@ -63,7 +63,7 @@ func (r *UserRepository) FindByID(ctx context.Context, id uuid.UUID) (*user.User
 }
 
 func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.User, error) {
-	userModel, err := gorm.G[model.UserModel](r.db).Where("email = ?", email).First(ctx)
+	userModel, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("email = ?", email).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, user.ErrUserNotFound
@@ -77,7 +77,7 @@ func (r *UserRepository) MarkEmailAsVerified(ctx context.Context, userID uuid.UU
 	updates := model.UserModel{
 		EmailVerifiedAt: &verifiedAt,
 	}
-	rowAffected, err := gorm.G[model.UserModel](r.db).Where("id = ?", userID).Updates(ctx, updates)
+	rowAffected, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("id = ?", userID).Updates(ctx, updates)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
@@ -17,20 +18,20 @@ type ResendVerificationUseCase struct {
 	userRepository             ports.UserRepository
 	verificationCodeRepository ports.VerificationCodeRepository
 	taskProducer               ports.TaskProducer
-	secretKey                  string
+	secretKey                  []byte
 }
 
 func NewResendVerificationUseCase(
 	userRepository ports.UserRepository,
 	verificationCodeRepository ports.VerificationCodeRepository,
 	taskProducer ports.TaskProducer,
-	secretKey string,
+	secretKey []byte,
 ) *ResendVerificationUseCase {
 	return &ResendVerificationUseCase{
 		userRepository:             userRepository,
 		verificationCodeRepository: verificationCodeRepository,
 		taskProducer:               taskProducer,
-		secretKey:                  secretKey,
+		secretKey:                  bytes.Clone(secretKey),
 	}
 }
 
@@ -59,7 +60,7 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 
 	// Generate a new verification code
 	verificationCodeEntity, token, err := verification_code.NewVerificationCode(
-		[]byte(uc.secretKey),
+		uc.secretKey,
 		userEntity.ID,
 		verification_code.PurposeEmailVerification,
 		verificationCodeTTL,
@@ -75,13 +76,11 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 	// TODO: Set a cooldown period for resending verification email
 
 	// Enqueue a task to send the verification email
-	uc.taskProducer.EnqueueRegisterVerificationEmailTask(
+	return uc.taskProducer.EnqueueRegisterVerificationEmailTask(
 		ctx,
 		ports.RegisterVerificationEmailPayload{
 			Email: userEntity.Email,
 			Token: token,
 		},
 	)
-
-	return nil
 }

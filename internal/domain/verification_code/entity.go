@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"math/big"
@@ -36,6 +37,12 @@ func (vc *VerificationCode) IsUsed() bool {
 
 func (vc *VerificationCode) IsExpired() bool {
 	return time.Now().UTC().After(vc.ExpiresAt)
+}
+
+// Verify checks whether code matches the stored HMAC hash using constant-time comparison.
+func (vc *VerificationCode) Verify(secret []byte, code string) bool {
+	expectedHash := hashCode(secret, vc.UserID, vc.Purpose, code)
+	return subtle.ConstantTimeCompare([]byte(expectedHash), []byte(vc.CodeHash)) == 1
 }
 
 func generateCode() (string, error) {

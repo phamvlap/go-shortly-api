@@ -1,16 +1,11 @@
 package auth
 
 import (
+	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
-	"fmt"
 	"net/mail"
 	"time"
 
-	"github.com/google/uuid"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
@@ -37,7 +32,7 @@ func NewVerifyEmailUseCase(
 	return &VerifyEmailUseCase{
 		userRepository:             userRepository,
 		verificationCodeRepository: verificationCodeRepository,
-		secretKey:                  secretKey,
+		secretKey:                  bytes.Clone(secretKey),
 	}
 }
 
@@ -82,8 +77,7 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 		return verification_code.ErrExpiredOrUsed
 	}
 
-	expectedCodeHash := uc.hashCode(uc.secretKey, userEntity.ID, verification_code.PurposeEmailVerification, token)
-	if subtle.ConstantTimeCompare([]byte(expectedCodeHash), []byte(activeCodeEntity.CodeHash)) != 1 {
+	if !activeCodeEntity.Verify(uc.secretKey, token) {
 		return verification_code.ErrInvalidCode
 	}
 
@@ -100,11 +94,4 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 	}
 
 	return nil
-}
-
-func (uc *VerifyEmailUseCase) hashCode(secret []byte, userID uuid.UUID, purpose verification_code.Purpose, code string) string {
-	mac := hmac.New(sha256.New, secret)
-	source := fmt.Sprintf("%s:%s:%s", userID.String(), purpose, code)
-	mac.Write([]byte(source))
-	return hex.EncodeToString(mac.Sum(nil))
 }

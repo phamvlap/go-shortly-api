@@ -24,7 +24,7 @@ func NewRefreshTokenRepository(db *gorm.DB) *RefreshTokenRepository {
 func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refresh_token.RefreshToken) error {
 	refreshTokenModel := mapper.ToRefreshTokenModel(entity)
 
-	err := gorm.G[model.RefreshTokenModel](r.db).Create(ctx, refreshTokenModel)
+	err := gorm.G[model.RefreshTokenModel](dbFromContext(ctx, r.db)).Create(ctx, refreshTokenModel)
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refresh_tok
 func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, tokenHash []byte) (*refresh_token.RefreshToken, error) {
 	var refreshTokenModel model.RefreshTokenModel
 
-	err := dbFrom(ctx, r.db).
+	err := dbFromContext(ctx, r.db).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("token_hash = ?", tokenHash).
 		First(&refreshTokenModel).Error
@@ -56,14 +56,14 @@ func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, t
 }
 
 func (r *RefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID, revokedAt time.Time) error {
-	return dbFrom(ctx, r.db).
+	return dbFromContext(ctx, r.db).
 		Model(&model.RefreshTokenModel{}).
 		Where("id = ? AND revoked_at IS NULL", id).
 		Update("revoked_at", revokedAt).Error
 }
 
 func (r *RefreshTokenRepository) RevokeByFamilyID(ctx context.Context, familyID uuid.UUID, revokedAt time.Time) error {
-	return dbFrom(ctx, r.db).
+	return dbFromContext(ctx, r.db).
 		Model(&model.RefreshTokenModel{}).
 		Where("family_id = ? AND revoked_at IS NULL", familyID).
 		Update("revoked_at", revokedAt).Error

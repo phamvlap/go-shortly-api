@@ -26,7 +26,7 @@ type RefreshOutput struct {
 }
 
 type RefreshUseCase struct {
-	tx                     ports.TxManager
+	txManager              ports.TransactionManager
 	refreshTokenRepository ports.RefreshTokenRepository
 	userRepository         ports.UserRepository
 	jwtAuth                ports.JWTAuth
@@ -35,14 +35,14 @@ type RefreshUseCase struct {
 }
 
 func NewRefreshUseCase(
-	tx ports.TxManager,
+	txManager ports.TransactionManager,
 	refreshTokenRepository ports.RefreshTokenRepository,
 	userRepository ports.UserRepository,
 	jwtAuth ports.JWTAuth,
 	refreshTokenTTL time.Duration,
 ) *RefreshUseCase {
 	return &RefreshUseCase{
-		tx:                     tx,
+		txManager:              txManager,
 		refreshTokenRepository: refreshTokenRepository,
 		userRepository:         userRepository,
 		jwtAuth:                jwtAuth,
@@ -63,9 +63,9 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	var userEntity *user.User
 	var newRefreshToken *refresh_token.RefreshToken
 
-	err := uc.tx.Do(ctx, func(ctx context.Context) error {
+	err := uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		now := time.Now().UTC()
-		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(ctx, hashedToken)
+		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)
 
 		if errors.Is(err, refresh_token.ErrNotFound) {
 			deferredErr = refresh_token.ErrInvalidToken
@@ -80,7 +80,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 
 		if err != nil {
 			if errors.Is(err, refresh_token.ErrTokenReused) {
-				if err := uc.refreshTokenRepository.RevokeByFamilyID(ctx, curRefreshToken.FamilyID, now); err != nil {
+				if err := uc.refreshTokenRepository.RevokeByFamilyID(txCtx, curRefreshToken.FamilyID, now); err != nil {
 					return err
 				}
 			}
@@ -88,7 +88,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			return nil
 		}
 
-		userEntity, err = uc.userRepository.FindByID(ctx, curRefreshToken.UserID)
+		userEntity, err = uc.userRepository.FindByID(txCtx, curRefreshToken.UserID)
 		if err != nil {
 			return err
 		}
@@ -114,11 +114,11 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			return err
 		}
 
-		if err := uc.refreshTokenRepository.Create(ctx, newRefreshToken); err != nil {
+		if err := uc.refreshTokenRepository.Create(txCtx, newRefreshToken); err != nil {
 			return err
 		}
 
-		return uc.refreshTokenRepository.Revoke(ctx, curRefreshToken.ID, now)
+		return uc.refreshTokenRepository.Revoke(txCtx, curRefreshToken.ID, now)
 	})
 
 	if err != nil {

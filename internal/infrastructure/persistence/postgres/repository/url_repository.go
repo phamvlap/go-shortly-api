@@ -24,7 +24,7 @@ func NewURLRepository(db *gorm.DB) *URLRepository {
 
 func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 	urlModel := mapper.ToURLModel(entity)
-	err := gorm.G[model.URLModel](r.db).Create(ctx, urlModel)
+	err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Create(ctx, urlModel)
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 			if pgErr.ConstraintName == "idx_urls_short_code" {
@@ -44,7 +44,7 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 	var urlModels []model.URLModel
 
 	// Build the base query to count total items and fetch paginated results
-	query := gorm.G[model.URLModel](r.db).Where("user_id = ?", userID)
+	query := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ?", userID)
 
 	// Count total items for pagination metadata
 	total, err := query.Count(ctx, "id")
@@ -73,7 +73,7 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 }
 
 func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error) {
-	urlModel, err := gorm.G[model.URLModel](r.db).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
+	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, url.ErrURLNotFound
@@ -86,7 +86,7 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 }
 
 func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) error {
-	rowsAffected, err := gorm.G[model.URLModel](r.db).Where("user_id = ? AND id = ?", userID, urlID).Delete(ctx)
+	rowsAffected, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND id = ?", userID, urlID).Delete(ctx)
 	if err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid
 }
 
 func (r *URLRepository) ResolveByCCode(ctx context.Context, shortCode string) (*url.URL, error) {
-	urlModel, err := gorm.G[model.URLModel](r.db).Where("short_code = ?", shortCode).First(ctx)
+	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("short_code = ?", shortCode).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, url.ErrURLNotFound

@@ -76,18 +76,21 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		int64(config.Auth.AccessTokenTTL),
 	)
 
+	txManager := repository.NewGormTransactionManager(conn)
+
 	getStartedUseCase := appAuth.NewGetStartedUseCase(userRepository)
 	registerUseCase := appAuth.NewRegisterUseCase(
+		txManager,
 		userRepository,
 		verificationCodeRepository,
 		passwordHasher,
 		taskProducer,
-		[]byte(config.App.SecretKey),
+		config.App.SecretKey,
 	)
 	verifyEmailUseCase := appAuth.NewVerifyEmailUseCase(
 		userRepository,
 		verificationCodeRepository,
-		[]byte(config.App.SecretKey),
+		config.App.SecretKey,
 	)
 	resendVerificationUseCase := appAuth.NewResendVerificationUseCase(
 		userRepository,
@@ -108,9 +111,8 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		asynqClient.Close()
 		return nil, nil, err
 	}
-	gormTx := repository.NewGormTx(conn)
 	refreshUseCase := appAuth.NewRefreshUseCase(
-		gormTx,
+		txManager,
 		refreshTokenRepository,
 		userRepository,
 		jwtAuth,

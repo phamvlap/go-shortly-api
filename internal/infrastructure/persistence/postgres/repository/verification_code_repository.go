@@ -22,7 +22,7 @@ func NewVerificationCodeRepository(db *gorm.DB) *VerificationCodeRepository {
 func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verification_code.VerificationCode) error {
 	verificationCodeModel := mapper.ToVerificationCodeModel(entity)
 
-	err := gorm.G[model.VerificationCodeModel](r.db).Create(ctx, verificationCodeModel)
+	err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Create(ctx, verificationCodeModel)
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verificat
 }
 
 func (r *VerificationCodeRepository) FindLatestActiveByUserID(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) (*verification_code.VerificationCode, error) {
-	verificationCodeModel, err := gorm.G[model.VerificationCodeModel](r.db).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).
+	verificationCodeModel, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).
 		Order("created_at DESC").
 		First(ctx)
 
@@ -48,7 +48,7 @@ func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid
 	updates := model.VerificationCodeModel{
 		UsedAt: &usedAt,
 	}
-	_, err := gorm.G[model.VerificationCodeModel](r.db).Where("id = ?", codeID).Updates(ctx, updates)
+	_, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("id = ?", codeID).Updates(ctx, updates)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid
 }
 
 func (r *VerificationCodeRepository) InvalidatePreviousActiveCodes(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) error {
-	_, err := gorm.G[model.VerificationCodeModel](r.db).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).Delete(ctx)
+	_, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).Delete(ctx)
 	if err != nil {
 		return err
 	}

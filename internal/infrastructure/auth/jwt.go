@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -15,9 +16,9 @@ type JWTAuth struct {
 	accessTokenTTL int64
 }
 
-func NewJWTAuth(secretKey, issuer, audience string, accessTokenTTL int64) *JWTAuth {
+func NewJWTAuth(secretKey []byte, issuer, audience string, accessTokenTTL int64) *JWTAuth {
 	return &JWTAuth{
-		secretKey:      []byte(secretKey),
+		secretKey:      bytes.Clone(secretKey),
 		issuer:         issuer,
 		audience:       audience,
 		accessTokenTTL: accessTokenTTL,

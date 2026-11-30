@@ -43,10 +43,16 @@ func mapDomainError(err error) (int, string, string, bool) {
 	case errors.Is(err, user.ErrEmailAlreadyVerified):
 		return fiber.StatusBadRequest, "email_already_verified", err.Error(), true
 
+	case errors.Is(err, user.ErrEmailNotVerified):
+		return fiber.StatusForbidden, "email_not_verified", err.Error(), true
+
 	case errors.Is(err, user.ErrUserSuspended):
 		return fiber.StatusForbidden, "user_suspended", err.Error(), true
 
-	case errors.Is(err, verification_code.ErrExpiredOrUsed), errors.Is(err, verification_code.ErrInvalidCode):
+	case errors.Is(err, verification_code.ErrExpiredOrUsed):
+		return fiber.StatusBadRequest, "verification_code_expired", err.Error(), true
+
+	case errors.Is(err, verification_code.ErrInvalidCode):
 		return fiber.StatusBadRequest, "invalid_verification_code", err.Error(), true
 
 	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refresh_token.ErrInvalidToken):

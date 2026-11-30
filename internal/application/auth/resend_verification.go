@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"errors"
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
@@ -11,10 +12,11 @@ import (
 )
 
 type ResendVerificationInput struct {
-	Email string `validate:"required,email"`
+	Email string `json:"email" validate:"required,email"`
 }
 
 type ResendVerificationUseCase struct {
+	txManager                  ports.TransactionManager
 	userRepository             ports.UserRepository
 	verificationCodeRepository ports.VerificationCodeRepository
 	taskProducer               ports.TaskProducer
@@ -22,12 +24,14 @@ type ResendVerificationUseCase struct {
 }
 
 func NewResendVerificationUseCase(
+	txManager ports.TransactionManager,
 	userRepository ports.UserRepository,
 	verificationCodeRepository ports.VerificationCodeRepository,
 	taskProducer ports.TaskProducer,
 	secretKey []byte,
 ) *ResendVerificationUseCase {
 	return &ResendVerificationUseCase{
+		txManager:                  txManager,
 		userRepository:             userRepository,
 		verificationCodeRepository: verificationCodeRepository,
 		taskProducer:               taskProducer,
@@ -36,29 +40,26 @@ func NewResendVerificationUseCase(
 }
 
 func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVerificationInput) error {
+	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
 		return err
 	}
 
 	// TODO: Check cooldown period for resending verification email
 
-	// Find the user by email
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
+		if errors.Is(err, user.ErrUserNotFound) {
+			return nil
+		}
 		return err
 	}
 
-	if userEntity.IsSuspended() {
-		return user.ErrUserSuspended
+	// Return nil without sending an email to preserve a generic 200 response for non-eligible accounts.
+	if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
+		return nil
 	}
 
-	// Invalidate any existing active verification codes for the user
-	err = uc.verificationCodeRepository.InvalidatePreviousActiveCodes(ctx, userEntity.ID, verification_code.PurposeEmailVerification)
-	if err != nil {
-		return err
-	}
-
-	// Generate a new verification code
 	verificationCodeEntity, token, err := verification_code.NewVerificationCode(
 		uc.secretKey,
 		userEntity.ID,
@@ -69,7 +70,16 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 		return err
 	}
 
-	if err := uc.verificationCodeRepository.Save(ctx, verificationCodeEntity); err != nil {
+	if err := uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if err := uc.verificationCodeRepository.InvalidatePreviousActiveCodes(
+			txCtx,
+			userEntity.ID,
+			verification_code.PurposeEmailVerification,
+		); err != nil {
+			return err
+		}
+		return uc.verificationCodeRepository.Save(txCtx, verificationCodeEntity)
+	}); err != nil {
 		return err
 	}
 

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type VerificationCodeRepository struct {
@@ -33,24 +35,34 @@ func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verificat
 	return nil
 }
 
-func (r *VerificationCodeRepository) FindLatestActiveByUserID(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) (*verification_code.VerificationCode, error) {
-	verificationCodeModel, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).
+func (r *VerificationCodeRepository) FindLatestByUserIDForUpdate(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) (*verification_code.VerificationCode, error) {
+	var verificationCodeModel model.VerificationCodeModel
+
+	err := dbFromContext(ctx, r.db).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("user_id = ? AND purpose = ?", userID, purpose).
 		Order("created_at DESC").
-		First(ctx)
+		First(&verificationCodeModel).Error
 
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, verification_code.ErrNotFound
+		}
 		return nil, err
 	}
 	return mapper.ToVerificationCodeEntity(&verificationCodeModel), nil
 }
 
 func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid.UUID, usedAt time.Time) error {
-	updates := model.VerificationCodeModel{
-		UsedAt: &usedAt,
+	result := dbFromContext(ctx, r.db).
+		Model(&model.VerificationCodeModel{}).
+		Where("id = ? AND used_at IS NULL", codeID).
+		Update("used_at", usedAt)
+	if result.Error != nil {
+		return result.Error
 	}
-	_, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("id = ?", codeID).Updates(ctx, updates)
-	if err != nil {
-		return err
+	if result.RowsAffected == 0 {
+		return verification_code.ErrExpiredOrUsed
 	}
 	return nil
 }

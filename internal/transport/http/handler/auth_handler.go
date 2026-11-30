@@ -100,7 +100,6 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 // @Param			verifyEmailRequest	body		request.VerifyEmailRequest	true	"Verify Email Request"
 // @Success		200					{object}	response.VerifyEmailResponse
 // @Failure		400					{object}	response.ErrorResponse
-// @Failure		404					{object}	response.ErrorResponse
 // @Failure		500					{object}	response.ErrorResponse
 // @Router			/api/v1/auth/verify-email [post]
 func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
@@ -132,7 +131,6 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 // @Param			resendVerificationRequest	body		request.ResendVerificationRequest	true	"Resend Verification Request"
 // @Success		200							{object}	response.ResendVerificationResponse
 // @Failure		400							{object}	response.ErrorResponse
-// @Failure		404							{object}	response.ErrorResponse
 // @Failure		500							{object}	response.ErrorResponse
 // @Router			/api/v1/auth/resend-verification [post]
 func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
@@ -142,12 +140,14 @@ func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
 		return err
 	}
 
-	h.resendVerificationUseCase.Execute(c.Context(), auth.ResendVerificationInput{
+	if err := h.resendVerificationUseCase.Execute(c.Context(), auth.ResendVerificationInput{
 		Email: body.Email,
-	})
+	}); err != nil {
+		return err
+	}
 
 	return c.Status(fiber.StatusOK).JSON(response.ResendVerificationResponse{
-		Message: "Verification email resent successfully",
+		Message: "If an unverified account exists for this email, a verification code has been sent.",
 	})
 }
 

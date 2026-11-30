@@ -74,15 +74,15 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 }
 
 func (r *UserRepository) MarkEmailAsVerified(ctx context.Context, userID uuid.UUID, verifiedAt time.Time) error {
-	updates := model.UserModel{
-		EmailVerifiedAt: &verifiedAt,
+	result := dbFromContext(ctx, r.db).
+		Model(&model.UserModel{}).
+		Where("id = ? AND email_verified_at IS NULL", userID).
+		Update("email_verified_at", verifiedAt)
+	if result.Error != nil {
+		return result.Error
 	}
-	rowAffected, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("id = ?", userID).Updates(ctx, updates)
-	if err != nil {
-		return err
-	}
-	if rowAffected == 0 {
-		return user.ErrUserNotFound
+	if result.RowsAffected == 0 {
+		return user.ErrEmailAlreadyVerified
 	}
 	return nil
 }

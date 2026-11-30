@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
 	"unicode/utf8"
 
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
@@ -22,8 +21,8 @@ const (
 )
 
 type RegisterInput struct {
-	Email    string `validate:"required,email"`
-	Password string `validate:"required,min=8,max=72"`
+	Email    string `json:"email" validate:"required,email"`
+	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type RegisterUseCase struct {
@@ -54,6 +53,7 @@ func NewRegisterUseCase(
 }
 
 func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*user.User, error) {
+	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
 		return nil, err
 	}
@@ -61,12 +61,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 	email := input.Email
 	password := input.Password
 
-	// Validate the email format
-	if _, err := mail.ParseAddress(email); err != nil {
-		return nil, apperrors.ValidationError("invalid email format", err)
-	}
-
-	// Validate the password length
+	// Validate the password length (bcrypt enforces a 72-byte ceiling).
 	if utf8.RuneCountInString(password) < minPasswordLength || len(password) > maxPasswordLength {
 		return nil, apperrors.ValidationError(fmt.Sprintf("password must be between %d and %d characters", minPasswordLength, maxPasswordLength), nil)
 	}

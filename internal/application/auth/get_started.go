@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"errors"
-	"net/mail"
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
@@ -11,7 +10,7 @@ import (
 )
 
 type GetStartedInput struct {
-	Email string `validate:"required,email"`
+	Email string `json:"email" validate:"required,email"`
 }
 
 type GetStartedUseCase struct {
@@ -25,13 +24,8 @@ func NewGetStartedUseCase(userRepository ports.UserRepository) *GetStartedUseCas
 }
 
 func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput) (*user.User, error) {
-	// Validate the input
+	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
-		return nil, err
-	}
-
-	// Validate the email format
-	if _, err := mail.ParseAddress(input.Email); err != nil {
 		return nil, err
 	}
 

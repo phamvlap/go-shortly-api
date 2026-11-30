@@ -3,10 +3,9 @@ package auth
 import (
 	"bytes"
 	"context"
-	"net/mail"
+	"errors"
 	"time"
 
-	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
@@ -14,22 +13,25 @@ import (
 )
 
 type VerifyEmailInput struct {
-	Email string `validate:"required,email"`
-	Token string `validate:"required,min=6,max=6"`
+	Email string `json:"email" validate:"required,email"`
+	Token string `json:"token" validate:"required,len=6,number"`
 }
 
 type VerifyEmailUseCase struct {
+	txManager                  ports.TransactionManager
 	userRepository             ports.UserRepository
 	verificationCodeRepository ports.VerificationCodeRepository
 	secretKey                  []byte
 }
 
 func NewVerifyEmailUseCase(
+	txManager ports.TransactionManager,
 	userRepository ports.UserRepository,
 	verificationCodeRepository ports.VerificationCodeRepository,
 	secretKey []byte,
 ) *VerifyEmailUseCase {
 	return &VerifyEmailUseCase{
+		txManager:                  txManager,
 		userRepository:             userRepository,
 		verificationCodeRepository: verificationCodeRepository,
 		secretKey:                  bytes.Clone(secretKey),
@@ -37,61 +39,58 @@ func NewVerifyEmailUseCase(
 }
 
 func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInput) error {
+	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
 		return err
 	}
 
-	email := input.Email
-	token := input.Token
-
-	// Validate the email format
-	if _, err := mail.ParseAddress(email); err != nil {
-		return apperrors.ValidationError("invalid email format", err)
-	}
-
-	// Find the user by email and check if the email is already verified
-	userEntity, err := uc.userRepository.FindByEmail(ctx, email)
+	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
+		if errors.Is(err, user.ErrUserNotFound) {
+			return verification_code.ErrInvalidCode
+		}
 		return err
 	}
 
-	if userEntity.IsSuspended() {
-		return user.ErrUserSuspended
-	}
-
-	// Check if the user's email is already verified
-	if userEntity.IsEmailVerified() {
-		return user.ErrEmailAlreadyVerified
-	}
-
-	// Verify the token
-	activeCodeEntity, err := uc.verificationCodeRepository.FindLatestActiveByUserID(ctx, userEntity.ID, verification_code.PurposeEmailVerification)
-	if err != nil {
-		return err
-	}
-	if activeCodeEntity == nil {
-		return verification_code.ErrNotFound
-	}
-
-	if activeCodeEntity.IsUsed() || activeCodeEntity.IsExpired() {
-		return verification_code.ErrExpiredOrUsed
-	}
-
-	if !activeCodeEntity.Verify(uc.secretKey, token) {
+	// Return a generic error for non-eligible accounts to avoid leaking account state.
+	if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
 		return verification_code.ErrInvalidCode
 	}
 
-	// Mark the verification code as used
-	now := time.Now().UTC()
-	activeCodeEntity.UsedAt = &now
-	if err := uc.verificationCodeRepository.MarkAsUsed(ctx, activeCodeEntity.ID, now); err != nil {
-		return err
-	}
+	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		latestCode, err := uc.verificationCodeRepository.FindLatestByUserIDForUpdate(
+			txCtx,
+			userEntity.ID,
+			verification_code.PurposeEmailVerification,
+		)
+		if err != nil {
+			if errors.Is(err, verification_code.ErrNotFound) {
+				return verification_code.ErrInvalidCode
+			}
+			return err
+		}
 
-	// Mark the user's email as verified
-	if err := uc.userRepository.MarkEmailAsVerified(ctx, userEntity.ID, now); err != nil {
-		return err
-	}
+		// Verify the token before checking expiration/used state so random guesses cannot probe code state.
+		if !latestCode.Verify(uc.secretKey, input.Token) {
+			return verification_code.ErrInvalidCode
+		}
 
-	return nil
+		if latestCode.IsUsed() || latestCode.IsExpired() {
+			return verification_code.ErrExpiredOrUsed
+		}
+
+		now := time.Now().UTC()
+		if err := uc.verificationCodeRepository.MarkAsUsed(txCtx, latestCode.ID, now); err != nil {
+			return err
+		}
+
+		if err := uc.userRepository.MarkEmailAsVerified(txCtx, userEntity.ID, now); err != nil {
+			if errors.Is(err, user.ErrEmailAlreadyVerified) {
+				return verification_code.ErrInvalidCode
+			}
+			return err
+		}
+
+		return nil
+	})
 }

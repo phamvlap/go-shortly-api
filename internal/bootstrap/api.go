@@ -94,11 +94,13 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		config.App.SecretKey,
 	)
 	verifyEmailUseCase := appAuth.NewVerifyEmailUseCase(
+		txManager,
 		userRepository,
 		verificationCodeRepository,
 		config.App.SecretKey,
 	)
 	resendVerificationUseCase := appAuth.NewResendVerificationUseCase(
+		txManager,
 		userRepository,
 		verificationCodeRepository,
 		taskProducer,

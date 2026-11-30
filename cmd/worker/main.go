@@ -17,12 +17,13 @@ func main() {
 	}
 
 	server := asynq.NewServer(
-		asynq.RedisClientOpt{
-			Addr:     cfg.Redis.GetAddress(),
-			Username: cfg.Redis.Username,
-			Password: cfg.Redis.Password,
-			DB:       cfg.Redis.DB,
-		},
+		queue.NewRedisClientOpt(
+			cfg.Redis.GetAddress(),
+			cfg.Redis.Username,
+			cfg.Redis.Password,
+			cfg.Redis.DB,
+			cfg.Redis.TLSEnabled,
+		),
 		asynq.Config{
 			Concurrency: 10,
 			Queues: map[string]int{

@@ -198,6 +198,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 // @Success		200				{object}	response.RefreshResponse
 // @Failure		400				{object}	response.ErrorResponse
 // @Failure		401				{object}	response.ErrorResponse
+// @Failure		403				{object}	response.ErrorResponse
 // @Failure		500				{object}	response.ErrorResponse
 // @Router			/api/v1/auth/refresh [post]
 func (h *AuthHandler) Refresh(c fiber.Ctx) error {

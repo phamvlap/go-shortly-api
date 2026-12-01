@@ -30,7 +30,6 @@ type RefreshUseCase struct {
 	refreshTokenRepository ports.RefreshTokenRepository
 	userRepository         ports.UserRepository
 	jwtAuth                ports.JWTAuth
-	issuer                 string
 	refreshTokenTTL        time.Duration
 }
 
@@ -55,47 +54,58 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		return nil, err
 	}
 
-	// Hash the raw refresh token
 	hashedToken := auth.HashToken(input.RefreshToken)
 
-	var deferredErr error
-	var newRaw string
-	var userEntity *user.User
-	var newRefreshToken *refresh_token.RefreshToken
+	var (
+		deferredErr     error
+		newRaw          string
+		accessToken     *ports.AccessToken
+		newRefreshToken *refresh_token.RefreshToken
+	)
 
 	err := uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		now := time.Now().UTC()
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)
-
-		if errors.Is(err, refresh_token.ErrNotFound) {
-			deferredErr = refresh_token.ErrInvalidToken
-			return nil
-		}
-
 		if err != nil {
+			if errors.Is(err, refresh_token.ErrNotFound) {
+				return refresh_token.ErrInvalidToken
+			}
 			return err
 		}
 
-		err = curRefreshToken.Check(now)
-
-		if err != nil {
-			if errors.Is(err, refresh_token.ErrTokenReused) {
-				if err := uc.refreshTokenRepository.RevokeByFamilyID(txCtx, curRefreshToken.FamilyID, now); err != nil {
-					return err
-				}
+		if curRefreshToken.IsRevoked() {
+			if err := uc.refreshTokenRepository.RevokeByFamilyID(txCtx, curRefreshToken.FamilyID, now); err != nil {
+				return err
 			}
+			// Commit the family revocation before returning ErrInvalidToken.
 			deferredErr = refresh_token.ErrInvalidToken
 			return nil
 		}
 
-		userEntity, err = uc.userRepository.FindByID(txCtx, curRefreshToken.UserID)
+		if curRefreshToken.IsExpired(now) {
+			return refresh_token.ErrInvalidToken
+		}
+
+		userEntity, err := uc.userRepository.FindByID(txCtx, curRefreshToken.UserID)
 		if err != nil {
+			if errors.Is(err, user.ErrUserNotFound) {
+				return refresh_token.ErrInvalidToken
+			}
 			return err
 		}
 
 		if userEntity.IsSuspended() {
-			deferredErr = user.ErrUserSuspended
-			return nil
+			return user.ErrUserSuspended
+		}
+
+		if !userEntity.IsEmailVerified() {
+			return user.ErrEmailNotVerified
+		}
+
+		// Issue the new access token before mutating refresh tokens so signing failures roll back cleanly.
+		accessToken, err = uc.jwtAuth.Issue(userEntity.ID)
+		if err != nil {
+			return err
 		}
 
 		var newHash []byte
@@ -108,7 +118,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			userEntity.ID,
 			curRefreshToken.FamilyID,
 			newHash,
-			time.Now().UTC().Add(uc.refreshTokenTTL),
+			now.Add(uc.refreshTokenTTL),
 		)
 		if err != nil {
 			return err
@@ -120,7 +130,6 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 
 		return uc.refreshTokenRepository.Revoke(txCtx, curRefreshToken.ID, now)
 	})
-
 	if err != nil {
 		return nil, err
 	}
@@ -129,18 +138,12 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		return nil, deferredErr
 	}
 
-	// Sign a new access token for the user
-	accessToken, err := uc.jwtAuth.Issue(userEntity.ID)
-	if err != nil {
-		return nil, err
-	}
-
 	return &RefreshOutput{
 		AccessToken:           accessToken.AccessToken,
 		RefreshToken:          newRaw,
 		ExpiresIn:             accessToken.ExpiresIn,
 		IssuedAt:              accessToken.IssuedAt,
-		ExpiresAt:             accessToken.ExpiredAt,
+		ExpiresAt:             accessToken.ExpiresAt,
 		RefreshTokenExpiresAt: newRefreshToken.ExpiresAt.Unix(),
 	}, nil
 }

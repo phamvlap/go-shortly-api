@@ -79,7 +79,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		config.Auth.JWTSecretKey,
 		config.Auth.JWTIssuer,
 		config.Auth.JWTAudience,
-		int64(config.Auth.AccessTokenTTL),
+		config.Auth.AccessTokenTTL,
 	)
 
 	txManager := repository.NewGormTransactionManager(conn)

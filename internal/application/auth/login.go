@@ -44,6 +44,8 @@ func NewLoginUseCase(
 	jwtAuth ports.JWTAuth,
 	refreshTokenTTL time.Duration,
 ) (*LoginUseCase, error) {
+	// Precompute a dummy bcrypt hash once so unknown-email logins still pay the same
+	// hashing cost as real accounts, mitigating timing-based user enumeration.
 	dummyHash, err := passwordHasher.Hash(uuid.NewString())
 	if err != nil {
 		return nil, err
@@ -60,6 +62,7 @@ func NewLoginUseCase(
 }
 
 func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOutput, error) {
+	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
 		return nil, err
 	}
@@ -68,6 +71,8 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
+			// Run a constant-cost hash comparison to keep response latency uniform with wrong-password failures.
+			_ = uc.passwordHasher.Compare(uc.dummyHash, input.Password)
 			return nil, apperrors.UnauthorizedError("invalid_credentials", "invalid email or password", err)
 		}
 		return nil, err
@@ -80,6 +85,10 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 
 	if userEntity.IsSuspended() {
 		return nil, user.ErrUserSuspended
+	}
+
+	if !userEntity.IsEmailVerified() {
+		return nil, user.ErrEmailNotVerified
 	}
 
 	// Issue a new access token
@@ -116,7 +125,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 		RefreshToken:          rawRefreshToken,
 		ExpiresIn:             accessToken.ExpiresIn,
 		IssuedAt:              accessToken.IssuedAt,
-		ExpiresAt:             accessToken.ExpiredAt,
+		ExpiresAt:             accessToken.ExpiresAt,
 		RefreshTokenExpiresAt: refreshTokenEntity.ExpiresAt.Unix(),
 	}, nil
 }

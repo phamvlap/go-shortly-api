@@ -6,7 +6,7 @@ type AccessToken struct {
 	AccessToken string
 	ExpiresIn   int64
 	IssuedAt    int64
-	ExpiredAt   int64
+	ExpiresAt   int64
 }
 
 type Principal struct {

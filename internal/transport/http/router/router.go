@@ -84,6 +84,7 @@ func registerAuthRoutes(v1 fiber.Router, h *handler.AuthHandler) {
 	auth.Post("/resend-verification", h.ResendVerificationEmail)
 	auth.Post("/login", h.Login)
 	auth.Post("/refresh", h.Refresh)
+	auth.Post("/logout", h.Logout)
 }
 
 func registerProfileRoutes(protected fiber.Router, h *handler.ProfileHandler) {

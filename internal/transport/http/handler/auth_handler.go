@@ -14,6 +14,7 @@ type AuthHandler struct {
 	resendVerificationUseCase *auth.ResendVerificationUseCase
 	loginUseCase              *auth.LoginUseCase
 	refreshUseCase            *auth.RefreshUseCase
+	logoutUseCase             *auth.LogoutUseCase
 }
 
 func NewAuthHandler(
@@ -23,6 +24,7 @@ func NewAuthHandler(
 	resendVerificationUseCase *auth.ResendVerificationUseCase,
 	loginUseCase *auth.LoginUseCase,
 	refreshUseCase *auth.RefreshUseCase,
+	logoutUseCase *auth.LogoutUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
 		getStartedUseCase:         getStartedUseCase,
@@ -31,6 +33,7 @@ func NewAuthHandler(
 		resendVerificationUseCase: resendVerificationUseCase,
 		loginUseCase:              loginUseCase,
 		refreshUseCase:            refreshUseCase,
+		logoutUseCase:             logoutUseCase,
 	}
 }
 
@@ -224,4 +227,33 @@ func (h *AuthHandler) Refresh(c fiber.Ctx) error {
 		ExpiresAt:             refreshOutput.ExpiresAt,
 		RefreshTokenExpiresAt: refreshOutput.RefreshTokenExpiresAt,
 	})
+}
+
+// @Summary		Logout user session
+// @Description	Revoke a refresh token session. Always succeeds even if the refresh token is missing, unknown, or already revoked.
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			logoutRequest	body	request.LogoutRequest	false	"Logout Request"
+// @Success		204
+// @Failure		400	{object}	response.ErrorResponse
+// @Failure		500	{object}	response.ErrorResponse
+// @Router			/api/v1/auth/logout [post]
+func (h *AuthHandler) Logout(c fiber.Ctx) error {
+	body := new(request.LogoutRequest)
+
+	// Allow an empty body without triggering content-type bind errors when refresh_token is omitted.
+	if len(c.Body()) > 0 {
+		if err := c.Bind().Body(&body); err != nil {
+			return err
+		}
+	}
+
+	if err := h.logoutUseCase.Execute(c.Context(), auth.LogoutInput{
+		RefreshToken: body.RefreshToken,
+	}); err != nil {
+		return err
+	}
+
+	return c.SendStatus(fiber.StatusNoContent)
 }

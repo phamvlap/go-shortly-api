@@ -126,6 +126,10 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		jwtAuth,
 		config.Auth.RefreshTokenTTL,
 	)
+	logoutUseCase := appAuth.NewLogoutUseCase(
+		txManager,
+		refreshTokenRepository,
+	)
 	getProfileUseCase := appProfile.NewGetProfileUseCase(userRepository)
 
 	urlCache := redis.NewMultiTierURLCache(redisClient, 1*time.Minute)
@@ -143,6 +147,7 @@ func NewAPI(config *config.Config) (*fiber.App, func(), error) {
 		resendVerificationUseCase,
 		loginUseCase,
 		refreshUseCase,
+		logoutUseCase,
 	)
 	profileHandler := handler.NewProfileHandler(getProfileUseCase)
 

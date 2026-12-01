@@ -8,7 +8,7 @@ import (
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
-	infraAuth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
+	infraauth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
 type LogoutInput struct {
@@ -36,7 +36,7 @@ func (uc *LogoutUseCase) Execute(ctx context.Context, input LogoutInput) error {
 		return nil
 	}
 
-	hashedToken := infraAuth.HashToken(token)
+	hashedToken := infraauth.HashToken(token)
 
 	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)

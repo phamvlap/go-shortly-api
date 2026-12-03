@@ -38,7 +38,7 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input *CreateURLInput) 
 		return nil, err
 	}
 
-	for attempt := 0; attempt < maxRetries; attempt++ {
+	for range maxRetries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

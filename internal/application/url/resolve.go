@@ -10,6 +10,11 @@ import (
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 )
 
+const (
+	defaultCacheDuration            = 24 * time.Hour
+	shortLivedNotFoundCacheDuration = 30 * time.Second
+)
+
 type ResolveURLInput struct {
 	ShortCode string
 	IpAddress string
@@ -48,11 +53,11 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 	}
 
 	val, err := uc.sfGroup.Do(input.ShortCode, func() (any, error) {
-		urlEntity, dbErr := uc.urlRepository.ResolveByCCode(nil, input.ShortCode)
+		urlEntity, dbErr := uc.urlRepository.ResolveByCCode(ctx, input.ShortCode)
 		if dbErr != nil {
 			if errors.Is(dbErr, url.ErrURLNotFound) {
 				// Cache the not found result to prevent future database lookups
-				cacheErr := uc.urlCache.SetNotFound(ctx, input.ShortCode, 30*time.Second)
+				cacheErr := uc.urlCache.SetNotFound(ctx, input.ShortCode, shortLivedNotFoundCacheDuration)
 				if cacheErr != nil {
 					return nil, cacheErr
 				}
@@ -61,7 +66,7 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 		}
 
 		// Cache the resolved URL
-		cacheErr := uc.urlCache.Set(ctx, input.ShortCode, urlEntity, 24*time.Hour)
+		cacheErr := uc.urlCache.Set(ctx, input.ShortCode, urlEntity, defaultCacheDuration)
 		if cacheErr != nil {
 			return nil, cacheErr
 		}

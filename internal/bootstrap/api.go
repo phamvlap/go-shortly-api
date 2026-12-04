@@ -60,10 +60,11 @@ type repoDeps struct {
 }
 
 type serviceDeps struct {
-	passwordHasher *infraauth.BcryptHasher
-	jwtAuth        *infraauth.JWTAuth
-	taskProducer   *queue.Producer
-	urlCache       *infraredis.MultiTierURLCache
+	passwordHasher       *infraauth.BcryptHasher
+	jwtAuth              *infraauth.JWTAuth
+	opaqueTokenGenerator *infraauth.OpaqueTokenGenerator
+	taskProducer         *queue.Producer
+	urlCache             *infraredis.MultiTierURLCache
 }
 
 // NewAPI wires infrastructure, repositories, services, and HTTP handlers into a Fiber app.
@@ -177,8 +178,9 @@ func initServices(cfg *config.Config, infra *infraDeps) *serviceDeps {
 			cfg.Auth.JWTAudience,
 			cfg.Auth.AccessTokenTTL,
 		),
-		taskProducer: queue.NewProducer(infra.asynqClient),
-		urlCache:     infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute),
+		opaqueTokenGenerator: infraauth.NewOpaqueTokenGenerator(),
+		taskProducer:         queue.NewProducer(infra.asynqClient),
+		urlCache:             infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute),
 	}
 }
 
@@ -221,6 +223,7 @@ func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps
 		services.passwordHasher,
 		repos.refreshToken,
 		services.jwtAuth,
+		services.opaqueTokenGenerator,
 		cfg.Auth.RefreshTokenTTL,
 	)
 	if err != nil {
@@ -231,11 +234,13 @@ func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps
 		repos.refreshToken,
 		repos.user,
 		services.jwtAuth,
+		services.opaqueTokenGenerator,
 		cfg.Auth.RefreshTokenTTL,
 	)
 	logoutUseCase := auth.NewLogoutUseCase(
 		repos.txManager,
 		repos.refreshToken,
+		services.opaqueTokenGenerator,
 	)
 
 	return handler.NewAuthHandler(

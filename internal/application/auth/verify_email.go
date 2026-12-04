@@ -44,20 +44,20 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 		return err
 	}
 
-	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
-	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
+	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		userEntity, err := uc.userRepository.FindByEmailForUpdate(txCtx, input.Email)
+		if err != nil {
+			if errors.Is(err, user.ErrUserNotFound) {
+				return verification_code.ErrInvalidCode
+			}
+			return err
+		}
+
+		// Return a generic error for non-eligible accounts to avoid leaking account state.
+		if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
 			return verification_code.ErrInvalidCode
 		}
-		return err
-	}
 
-	// Return a generic error for non-eligible accounts to avoid leaking account state.
-	if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
-		return verification_code.ErrInvalidCode
-	}
-
-	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		latestCode, err := uc.verificationCodeRepository.FindLatestByUserIDForUpdate(
 			txCtx,
 			userEntity.ID,

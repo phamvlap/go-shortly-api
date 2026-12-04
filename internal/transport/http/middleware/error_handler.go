@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
@@ -55,11 +56,8 @@ func mapDomainError(err error) (int, string, string, bool) {
 	case errors.Is(err, verification_code.ErrInvalidCode):
 		return fiber.StatusBadRequest, "invalid_verification_code", err.Error(), true
 
-	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refresh_token.ErrInvalidToken), errors.Is(err, refresh_token.ErrTokenExpired):
+	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refresh_token.ErrInvalidToken):
 		return fiber.StatusUnauthorized, "unauthorized", err.Error(), true
-
-	case errors.Is(err, refresh_token.ErrTokenReused):
-		return fiber.StatusUnauthorized, "token_reused", err.Error(), true
 
 	default:
 		return 0, "", "", false
@@ -73,6 +71,14 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 
 		// Internal errors
 		if appErr.Kind == apperrors.KindInternal {
+			slog.ErrorContext(
+				c.Context(),
+				"internal application error",
+				"method", c.Method(),
+				"path", c.Path(),
+				"code", appErr.Code,
+				"error", appErr.Err,
+			)
 			return c.Status(fiber.StatusInternalServerError).JSON(response.ErrorResponse{
 				Code:    "internal_server_error",
 				Message: "An unexpected error occurred",
@@ -104,6 +110,13 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 	}
 
 	// Unhandled internal errors
+	slog.ErrorContext(
+		c.Context(),
+		"unhandled internal server error",
+		"method", c.Method(),
+		"path", c.Path(),
+		"error", err,
+	)
 	return c.Status(fiber.StatusInternalServerError).JSON(response.ErrorResponse{
 		Code:    "internal_server_error",
 		Message: "An unexpected error occurred",

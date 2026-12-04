@@ -3,13 +3,13 @@ package auth
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
 type RefreshInput struct {
@@ -30,6 +30,7 @@ type RefreshUseCase struct {
 	refreshTokenRepository ports.RefreshTokenRepository
 	userRepository         ports.UserRepository
 	jwtAuth                ports.JWTAuth
+	opaqueTokenGenerator   ports.OpaqueTokenGenerator
 	refreshTokenTTL        time.Duration
 }
 
@@ -38,6 +39,7 @@ func NewRefreshUseCase(
 	refreshTokenRepository ports.RefreshTokenRepository,
 	userRepository ports.UserRepository,
 	jwtAuth ports.JWTAuth,
+	opaqueTokenGenerator ports.OpaqueTokenGenerator,
 	refreshTokenTTL time.Duration,
 ) *RefreshUseCase {
 	return &RefreshUseCase{
@@ -45,6 +47,7 @@ func NewRefreshUseCase(
 		refreshTokenRepository: refreshTokenRepository,
 		userRepository:         userRepository,
 		jwtAuth:                jwtAuth,
+		opaqueTokenGenerator:   opaqueTokenGenerator,
 		refreshTokenTTL:        refreshTokenTTL,
 	}
 }
@@ -54,7 +57,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		return nil, err
 	}
 
-	hashedToken := auth.HashToken(input.RefreshToken)
+	hashedToken := uc.opaqueTokenGenerator.Hash(input.RefreshToken)
 
 	var (
 		deferredErr     error
@@ -74,6 +77,13 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		}
 
 		if curRefreshToken.IsRevoked() {
+			slog.WarnContext(
+				txCtx,
+				"refresh token reuse detected; revoking token family",
+				"user_id", curRefreshToken.UserID,
+				"family_id", curRefreshToken.FamilyID,
+				"token_id", curRefreshToken.ID,
+			)
 			if err := uc.refreshTokenRepository.RevokeByFamilyID(txCtx, curRefreshToken.FamilyID, now); err != nil {
 				return err
 			}
@@ -109,7 +119,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		}
 
 		var newHash []byte
-		newRaw, newHash, err = auth.GenerateOpaqueToken()
+		newRaw, newHash, err = uc.opaqueTokenGenerator.Generate()
 		if err != nil {
 			return err
 		}

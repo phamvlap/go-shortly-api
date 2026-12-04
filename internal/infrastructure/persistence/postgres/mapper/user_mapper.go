@@ -5,7 +5,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 )
 
-func ToUseModel(entity *user.User) *model.UserModel {
+func ToUserModel(entity *user.User) *model.UserModel {
 	if entity == nil {
 		return nil
 	}

@@ -10,16 +10,22 @@ const (
 	OpaqueTokenLength = 32
 )
 
-func HashToken(raw string) []byte {
-	sum := sha256.Sum256([]byte(raw))
-	return sum[:]
+type OpaqueTokenGenerator struct{}
+
+func NewOpaqueTokenGenerator() *OpaqueTokenGenerator {
+	return &OpaqueTokenGenerator{}
 }
 
-func GenerateOpaqueToken() (raw string, hash []byte, err error) {
+func (g *OpaqueTokenGenerator) Generate() (raw string, hash []byte, err error) {
 	b := make([]byte, OpaqueTokenLength)
 	if _, err := rand.Read(b); err != nil {
 		return "", nil, err
 	}
 	raw = base64.URLEncoding.EncodeToString(b)
-	return raw, HashToken(raw), nil
+	return raw, g.Hash(raw), nil
+}
+
+func (g *OpaqueTokenGenerator) Hash(raw string) []byte {
+	sum := sha256.Sum256([]byte(raw))
+	return sum[:]
 }

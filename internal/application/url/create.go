@@ -9,7 +9,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/random"
+	"github.com/phamvlap/shortly-api/pkg/random"
 )
 
 const (

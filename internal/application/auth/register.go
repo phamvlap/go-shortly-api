@@ -5,14 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"unicode/utf8"
+	"log/slog"
 
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/random"
+	"github.com/phamvlap/shortly-api/pkg/random"
 )
 
 const (
@@ -61,9 +61,16 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 	email := input.Email
 	password := input.Password
 
-	// Validate the password length (bcrypt enforces a 72-byte ceiling).
-	if utf8.RuneCountInString(password) < minPasswordLength || len(password) > maxPasswordLength {
-		return nil, apperrors.ValidationError(fmt.Sprintf("password must be between %d and %d characters", minPasswordLength, maxPasswordLength), nil)
+	// Bcrypt enforces a 72-byte ceiling (validator's max=72 counts runes, not bytes).
+	if len(password) > maxPasswordLength {
+		return nil, apperrors.ValidationError(
+			"validation failed",
+			nil,
+			apperrors.FieldError{
+				Field:   "password",
+				Message: fmt.Sprintf("password must not exceed %d bytes", maxPasswordLength),
+			},
+		)
 	}
 
 	// Check if the email already exists in the repository
@@ -137,6 +144,8 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 	}
 
 	// Enqueue the email task only after the database transaction has committed.
+	// The user is already persisted, so log enqueue failures instead of failing registration;
+	// the user can recover via /resend-verification.
 	if err := uc.taskProducer.EnqueueRegisterVerificationEmailTask(
 		ctx,
 		ports.RegisterVerificationEmailPayload{
@@ -144,7 +153,12 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 			Token: verificationCode,
 		},
 	); err != nil {
-		return nil, err
+		slog.ErrorContext(
+			ctx,
+			"failed to enqueue registration verification email",
+			"user_id", createdUser.ID,
+			"error", err,
+		)
 	}
 
 	return createdUser, nil

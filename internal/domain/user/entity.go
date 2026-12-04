@@ -17,7 +17,7 @@ type User struct {
 	ID              uuid.UUID  `json:"id"`
 	Email           string     `json:"email"`
 	Username        string     `json:"username"`
-	Password        string     `json:"password"`
+	Password        string     `json:"-"`
 	IsSuperUser     bool       `json:"is_superuser"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Status          Status     `json:"status"`

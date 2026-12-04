@@ -11,6 +11,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type UserRepository struct {
@@ -22,7 +23,7 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 }
 
 func (r *UserRepository) Create(ctx context.Context, entity *user.User) error {
-	userModel := mapper.ToUseModel(entity)
+	userModel := mapper.ToUserModel(entity)
 	err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Create(ctx, userModel)
 
 	if err != nil {
@@ -70,6 +71,23 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 		}
 		return nil, err
 	}
+	return mapper.ToUserEntity(&userModel), nil
+}
+
+func (r *UserRepository) FindByEmailForUpdate(ctx context.Context, email string) (*user.User, error) {
+	var userModel model.UserModel
+
+	err := dbFromContext(ctx, r.db).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("email = ?", email).
+		First(&userModel).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, user.ErrUserNotFound
+		}
+		return nil, err
+	}
+
 	return mapper.ToUserEntity(&userModel), nil
 }
 

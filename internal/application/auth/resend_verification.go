@@ -47,30 +47,30 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 
 	// TODO: Check cooldown period for resending verification email
 
-	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
-	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
+	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+		userEntity, err := uc.userRepository.FindByEmailForUpdate(txCtx, input.Email)
+		if err != nil {
+			if errors.Is(err, user.ErrUserNotFound) {
+				return nil
+			}
+			return err
+		}
+
+		// Return nil without sending an email to preserve a generic 200 response for non-eligible accounts.
+		if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
 			return nil
 		}
-		return err
-	}
 
-	// Return nil without sending an email to preserve a generic 200 response for non-eligible accounts.
-	if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
-		return nil
-	}
+		verificationCodeEntity, token, err := verification_code.NewVerificationCode(
+			uc.secretKey,
+			userEntity.ID,
+			verification_code.PurposeEmailVerification,
+			verificationCodeTTL,
+		)
+		if err != nil {
+			return err
+		}
 
-	verificationCodeEntity, token, err := verification_code.NewVerificationCode(
-		uc.secretKey,
-		userEntity.ID,
-		verification_code.PurposeEmailVerification,
-		verificationCodeTTL,
-	)
-	if err != nil {
-		return err
-	}
-
-	if err := uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		if err := uc.verificationCodeRepository.InvalidatePreviousActiveCodes(
 			txCtx,
 			userEntity.ID,
@@ -78,19 +78,21 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 		); err != nil {
 			return err
 		}
-		return uc.verificationCodeRepository.Save(txCtx, verificationCodeEntity)
-	}); err != nil {
-		return err
-	}
 
-	// TODO: Set a cooldown period for resending verification email
+		if err := uc.verificationCodeRepository.Save(txCtx, verificationCodeEntity); err != nil {
+			return err
+		}
 
-	// Enqueue a task to send the verification email
-	return uc.taskProducer.EnqueueRegisterVerificationEmailTask(
-		ctx,
-		ports.RegisterVerificationEmailPayload{
-			Email: userEntity.Email,
-			Token: token,
-		},
-	)
+		// TODO: Set a cooldown period for resending verification email
+
+		// Enqueue inside the transaction so enqueue failures roll back invalidation
+		// and preserve the user's previous active verification code.
+		return uc.taskProducer.EnqueueRegisterVerificationEmailTask(
+			txCtx,
+			ports.RegisterVerificationEmailPayload{
+				Email: userEntity.Email,
+				Token: token,
+			},
+		)
+	})
 }

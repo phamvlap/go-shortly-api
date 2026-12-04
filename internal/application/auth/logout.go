@@ -8,7 +8,6 @@ import (
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
-	infraauth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
 type LogoutInput struct {
@@ -18,15 +17,18 @@ type LogoutInput struct {
 type LogoutUseCase struct {
 	txManager              ports.TransactionManager
 	refreshTokenRepository ports.RefreshTokenRepository
+	opaqueTokenGenerator   ports.OpaqueTokenGenerator
 }
 
 func NewLogoutUseCase(
 	txManager ports.TransactionManager,
 	refreshTokenRepository ports.RefreshTokenRepository,
+	opaqueTokenGenerator ports.OpaqueTokenGenerator,
 ) *LogoutUseCase {
 	return &LogoutUseCase{
 		txManager:              txManager,
 		refreshTokenRepository: refreshTokenRepository,
+		opaqueTokenGenerator:   opaqueTokenGenerator,
 	}
 }
 
@@ -36,7 +38,7 @@ func (uc *LogoutUseCase) Execute(ctx context.Context, input LogoutInput) error {
 		return nil
 	}
 
-	hashedToken := infraauth.HashToken(token)
+	hashedToken := uc.opaqueTokenGenerator.Hash(token)
 
 	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)

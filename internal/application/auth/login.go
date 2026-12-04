@@ -11,7 +11,6 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/auth"
 )
 
 type LoginInput struct {
@@ -33,6 +32,7 @@ type LoginUseCase struct {
 	passwordHasher         ports.PasswordHasher
 	refreshTokenRepository ports.RefreshTokenRepository
 	jwtAuth                ports.JWTAuth
+	opaqueTokenGenerator   ports.OpaqueTokenGenerator
 	refreshTokenTTL        time.Duration
 	dummyHash              string
 }
@@ -42,6 +42,7 @@ func NewLoginUseCase(
 	passwordHasher ports.PasswordHasher,
 	refreshTokenRepository ports.RefreshTokenRepository,
 	jwtAuth ports.JWTAuth,
+	opaqueTokenGenerator ports.OpaqueTokenGenerator,
 	refreshTokenTTL time.Duration,
 ) (*LoginUseCase, error) {
 	// Precompute a dummy bcrypt hash once so unknown-email logins still pay the same
@@ -56,6 +57,7 @@ func NewLoginUseCase(
 		passwordHasher:         passwordHasher,
 		refreshTokenRepository: refreshTokenRepository,
 		jwtAuth:                jwtAuth,
+		opaqueTokenGenerator:   opaqueTokenGenerator,
 		refreshTokenTTL:        refreshTokenTTL,
 		dummyHash:              dummyHash,
 	}, nil
@@ -98,7 +100,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	}
 
 	// Generate a new refresh token
-	rawRefreshToken, hashedRefreshToken, err := auth.GenerateOpaqueToken()
+	rawRefreshToken, hashedRefreshToken, err := uc.opaqueTokenGenerator.Generate()
 	if err != nil {
 		return nil, err
 	}

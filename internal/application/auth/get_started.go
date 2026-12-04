@@ -13,6 +13,11 @@ type GetStartedInput struct {
 	Email string `json:"email" validate:"required,email"`
 }
 
+type GetStartedOutput struct {
+	Email string
+	User  *user.User
+}
+
 type GetStartedUseCase struct {
 	userRepository ports.UserRepository
 }
@@ -23,7 +28,7 @@ func NewGetStartedUseCase(userRepository ports.UserRepository) *GetStartedUseCas
 	}
 }
 
-func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput) (*user.User, error) {
+func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput) (*GetStartedOutput, error) {
 	input.Email = normalizeEmail(input.Email)
 	if err := validate.Struct(input); err != nil {
 		return nil, err
@@ -32,13 +37,19 @@ func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput)
 	// Check if the user already exists
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 
-	// If the user does not exist, return a empty with the provided email
+	// If the user does not exist, return an empty user with the normalized email
 	if err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
-			return nil, nil
+			return &GetStartedOutput{
+				Email: input.Email,
+				User:  nil,
+			}, nil
 		}
 		return nil, err
 	}
 
-	return userEntity, nil
+	return &GetStartedOutput{
+		Email: input.Email,
+		User:  userEntity,
+	}, nil
 }

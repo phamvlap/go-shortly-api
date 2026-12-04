@@ -30,5 +30,9 @@ func (uc *GetProfileUseCase) Execute(ctx context.Context, userID uuid.UUID) (*us
 		return nil, err
 	}
 
-	return userEntity, err
+	if userEntity.IsSuspended() {
+		return nil, user.ErrUserSuspended
+	}
+
+	return userEntity, nil
 }

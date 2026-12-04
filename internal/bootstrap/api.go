@@ -99,7 +99,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 		authHandler,
 		profileHandler,
 		urlHandler,
-		middleware.NewAuthMiddleware(services.jwtAuth),
+		middleware.NewAuthMiddleware(services.jwtAuth, repos.user),
 	)
 
 	ready = true

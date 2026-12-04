@@ -48,13 +48,13 @@ func NewAuthHandler(
 // @Failure		500					{object}	response.ErrorResponse
 // @Router			/api/v1/auth/get-started [post]
 func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
-	body := new(request.GetStartedRequest)
+	var body request.GetStartedRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
 	}
 
-	user, err := h.getStartedUseCase.Execute(c.Context(), auth.GetStartedInput{
+	output, err := h.getStartedUseCase.Execute(c.Context(), auth.GetStartedInput{
 		Email: body.Email,
 	})
 
@@ -62,7 +62,7 @@ func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
 		return err
 	}
 
-	return c.Status(fiber.StatusOK).JSON(response.ToGetStartedResponse(body.Email, user))
+	return c.Status(fiber.StatusOK).JSON(response.ToGetStartedResponse(output.Email, output.User))
 }
 
 // @Summary		Register a new user
@@ -77,7 +77,7 @@ func (h *AuthHandler) GetStarted(c fiber.Ctx) error {
 // @Failure		500				{object}	response.ErrorResponse
 // @Router			/api/v1/auth/register [post]
 func (h *AuthHandler) Register(c fiber.Ctx) error {
-	body := new(request.RegisterRequest)
+	var body request.RegisterRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
@@ -106,7 +106,7 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 // @Failure		500					{object}	response.ErrorResponse
 // @Router			/api/v1/auth/verify-email [post]
 func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
-	body := new(request.VerifyEmailRequest)
+	var body request.VerifyEmailRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
@@ -137,7 +137,7 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 // @Failure		500							{object}	response.ErrorResponse
 // @Router			/api/v1/auth/resend-verification [post]
 func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
-	body := new(request.ResendVerificationRequest)
+	var body request.ResendVerificationRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
@@ -167,7 +167,7 @@ func (h *AuthHandler) ResendVerificationEmail(c fiber.Ctx) error {
 // @Failure		500				{object}	response.ErrorResponse
 // @Router			/api/v1/auth/login [post]
 func (h *AuthHandler) Login(c fiber.Ctx) error {
-	body := new(request.LoginRequest)
+	var body request.LoginRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
@@ -205,7 +205,7 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 // @Failure		500				{object}	response.ErrorResponse
 // @Router			/api/v1/auth/refresh [post]
 func (h *AuthHandler) Refresh(c fiber.Ctx) error {
-	body := new(request.RefreshRequest)
+	var body request.RefreshRequest
 
 	if err := c.Bind().Body(&body); err != nil {
 		return err
@@ -240,7 +240,7 @@ func (h *AuthHandler) Refresh(c fiber.Ctx) error {
 // @Failure		500	{object}	response.ErrorResponse
 // @Router			/api/v1/auth/logout [post]
 func (h *AuthHandler) Logout(c fiber.Ctx) error {
-	body := new(request.LogoutRequest)
+	var body request.LogoutRequest
 
 	// Allow an empty body without triggering content-type bind errors when refresh_token is omitted.
 	if len(c.Body()) > 0 {

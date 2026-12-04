@@ -1,11 +1,13 @@
 package middleware
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
 
 const (
@@ -14,12 +16,14 @@ const (
 )
 
 type AuthMiddleware struct {
-	jwtAuth ports.JWTAuth
+	jwtAuth        ports.JWTAuth
+	userRepository ports.UserRepository
 }
 
-func NewAuthMiddleware(jwtAuth ports.JWTAuth) *AuthMiddleware {
+func NewAuthMiddleware(jwtAuth ports.JWTAuth, userRepository ports.UserRepository) *AuthMiddleware {
 	return &AuthMiddleware{
-		jwtAuth: jwtAuth,
+		jwtAuth:        jwtAuth,
+		userRepository: userRepository,
 	}
 }
 
@@ -33,6 +37,22 @@ func (m *AuthMiddleware) Authenticate() fiber.Handler {
 		principal, err := m.jwtAuth.Verify(rawToken)
 		if err != nil {
 			return apperrors.UnauthorizedError("unauthorized", "invalid token", err)
+		}
+
+		userEntity, err := m.userRepository.FindByID(c.Context(), principal.UserID)
+		if err != nil {
+			if errors.Is(err, user.ErrUserNotFound) {
+				return apperrors.UnauthorizedError("unauthorized", "invalid token", err)
+			}
+			return err
+		}
+
+		if userEntity.IsSuspended() {
+			return user.ErrUserSuspended
+		}
+
+		if !userEntity.IsEmailVerified() {
+			return user.ErrEmailNotVerified
 		}
 
 		c.Locals(AuthContextKey, *principal)

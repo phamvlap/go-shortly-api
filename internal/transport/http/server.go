@@ -4,6 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/logger"
+	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/phamvlap/shortly-api/internal/config"
 	"github.com/phamvlap/shortly-api/internal/transport/http/handler"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
@@ -25,6 +26,7 @@ func NewServer(
 		},
 	)
 
+	app.Use(recover.New())
 	app.Use(logger.New())
 	app.Use(
 		cors.New(cors.Config{

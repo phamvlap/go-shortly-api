@@ -1,11 +1,19 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
+)
+
+const (
+	defaultAppSecretKey = "default_secret_key"
+	defaultJWTSecretKey = "default_jwt_secret_key"
+	minSecretKeyLength  = 32
 )
 
 type Config struct {
@@ -108,8 +116,7 @@ func getEnvAsBool(name string, defaultValue bool) bool {
 }
 
 func Load() (*Config, error) {
-	err := godotenv.Load()
-	if err != nil {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 
@@ -120,7 +127,7 @@ func Load() (*Config, error) {
 			Name:      getEnv("APP_NAME", "shortly-api"),
 			Port:      getEnv("APP_PORT", "8080"),
 			Env:       appEnv,
-			SecretKey: []byte(getEnv("APP_SECRET_KEY", "default_secret_key")),
+			SecretKey: []byte(getEnv("APP_SECRET_KEY", defaultAppSecretKey)),
 		},
 		Swagger: SwaggerConfig{
 			Enabled:       getEnvAsBool("SWAGGER_ENABLED", appEnv != "production"),
@@ -151,7 +158,7 @@ func Load() (*Config, error) {
 			FromEmail: getEnv("RESEND_FROM_EMAIL", ""),
 		},
 		Auth: AuthConfig{
-			JWTSecretKey:    []byte(getEnv("AUTH_JWT_SECRET_KEY", "default_jwt_secret_key")),
+			JWTSecretKey:    []byte(getEnv("AUTH_JWT_SECRET_KEY", defaultJWTSecretKey)),
 			JWTIssuer:       getEnv("AUTH_JWT_ISSUER", "shortly-api"),
 			JWTAudience:     getEnv("AUTH_JWT_AUDIENCE", "shortly-api"),
 			AccessTokenTTL:  time.Duration(getEnvAsInt("AUTH_ACCESS_TOKEN_TTL", 15)) * time.Minute,
@@ -159,5 +166,47 @@ func Load() (*Config, error) {
 		},
 	}
 
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
+}
+
+func (c *Config) Validate() error {
+	if len(c.App.SecretKey) == 0 {
+		return errors.New("APP_SECRET_KEY must not be empty")
+	}
+	if len(c.Auth.JWTSecretKey) == 0 {
+		return errors.New("AUTH_JWT_SECRET_KEY must not be empty")
+	}
+	if strings.TrimSpace(c.Auth.JWTIssuer) == "" {
+		return errors.New("AUTH_JWT_ISSUER must not be empty")
+	}
+	if strings.TrimSpace(c.Auth.JWTAudience) == "" {
+		return errors.New("AUTH_JWT_AUDIENCE must not be empty")
+	}
+	if c.Auth.AccessTokenTTL <= 0 {
+		return errors.New("AUTH_ACCESS_TOKEN_TTL must be greater than 0")
+	}
+	if c.Auth.RefreshTokenTTL <= 0 {
+		return errors.New("AUTH_REFRESH_TOKEN_TTL must be greater than 0")
+	}
+
+	if !strings.EqualFold(strings.TrimSpace(c.App.Env), "development") {
+		if string(c.App.SecretKey) == defaultAppSecretKey {
+			return errors.New("APP_SECRET_KEY must not use the default value outside development")
+		}
+		if len(c.App.SecretKey) < minSecretKeyLength {
+			return fmt.Errorf("APP_SECRET_KEY must be at least %d bytes outside development", minSecretKeyLength)
+		}
+		if string(c.Auth.JWTSecretKey) == defaultJWTSecretKey {
+			return errors.New("AUTH_JWT_SECRET_KEY must not use the default value outside development")
+		}
+		if len(c.Auth.JWTSecretKey) < minSecretKeyLength {
+			return fmt.Errorf("AUTH_JWT_SECRET_KEY must be at least %d bytes outside development", minSecretKeyLength)
+		}
+	}
+
+	return nil
 }

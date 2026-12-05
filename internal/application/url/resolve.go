@@ -13,6 +13,7 @@ import (
 const (
 	defaultCacheDuration            = 24 * time.Hour
 	shortLivedNotFoundCacheDuration = 30 * time.Second
+	maxShortCodeLength              = 32
 )
 
 type ResolveURLInput struct {
@@ -38,6 +39,10 @@ func NewResolveURLUseCase(urlRepository ports.URLRepository, urlCache ports.URLC
 }
 
 func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput) (string, error) {
+	if !isValidShortCode(input.ShortCode) {
+		return "", url.ErrURLNotFound
+	}
+
 	// Check the cache first
 	urlEntity, cacheResult, err := uc.urlCache.Get(ctx, input.ShortCode)
 	if err != nil {
@@ -107,4 +112,22 @@ func (uc *ResolveURLUseCase) handleResolvedURL(entity *url.URL, shortCode string
 	}
 
 	return entity.OriginalURL, nil
+}
+
+func isValidShortCode(code string) bool {
+	if len(code) == 0 || len(code) > maxShortCodeLength {
+		return false
+	}
+
+	for i := range len(code) {
+		c := code[i]
+		isDigit := c >= '0' && c <= '9'
+		isUpper := c >= 'A' && c <= 'Z'
+		isLower := c >= 'a' && c <= 'z'
+		if !isDigit && !isUpper && !isLower {
+			return false
+		}
+	}
+
+	return true
 }

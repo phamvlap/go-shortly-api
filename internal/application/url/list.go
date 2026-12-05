@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
+	"github.com/phamvlap/shortly-api/pkg/pagination"
 )
 
 type ListURLsInput struct {
@@ -25,10 +26,13 @@ func NewListURLsUseCase(urlRepository ports.URLRepository) *ListURLsUseCase {
 }
 
 func (uc *ListURLsUseCase) Execute(ctx context.Context, input ListURLsInput) ([]*url.URL, int64, error) {
-	offset := (input.Page - 1) * input.PageSize
-	limit := input.PageSize
+	params := pagination.PageNumberParams{
+		Page:     input.Page,
+		PageSize: input.PageSize,
+	}
+	params.Sanitize()
 
-	urls, total, err := uc.urlRepository.List(ctx, input.UserID, offset, limit)
+	urls, total, err := uc.urlRepository.List(ctx, input.UserID, params.Offset(), params.Limit())
 	if err != nil {
 		return nil, 0, err
 	}

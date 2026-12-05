@@ -91,7 +91,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 	}
 	healthHandler := buildHealthHandler(infra)
 	profileHandler := buildProfileHandler(repos)
-	urlHandler := buildURLHandler(repos, services)
+	urlHandler := buildURLHandler(cfg, repos, services)
 
 	app := http.NewServer(
 		cfg.App,
@@ -258,9 +258,10 @@ func buildProfileHandler(repos *repoDeps) *handler.ProfileHandler {
 	return handler.NewProfileHandler(profile.NewGetProfileUseCase(repos.user))
 }
 
-func buildURLHandler(repos *repoDeps, services *serviceDeps) *handler.URLHandler {
+func buildURLHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps) *handler.URLHandler {
 	return handler.NewURLHandler(
-		url.NewCreateURLUseCase(repos.url),
+		cfg.App.BaseURL,
+		url.NewCreateURLUseCase(repos.url, cfg.App.BaseHost()),
 		url.NewListURLsUseCase(repos.url),
 		url.NewGetURLDetailsUseCase(repos.url),
 		url.NewDeleteURLUseCase(repos.url, services.urlCache),

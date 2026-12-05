@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -15,6 +16,7 @@ import (
 )
 
 type URLHandler struct {
+	baseURL              string
 	createURLUseCase     *appurl.CreateURLUseCase
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
@@ -23,6 +25,7 @@ type URLHandler struct {
 }
 
 func NewURLHandler(
+	baseURL string,
 	createURLUseCase *appurl.CreateURLUseCase,
 	listURLsUseCase *appurl.ListURLsUseCase,
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase,
@@ -30,12 +33,17 @@ func NewURLHandler(
 	resolveURLUseCase *appurl.ResolveURLUseCase,
 ) *URLHandler {
 	return &URLHandler{
+		baseURL:              strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
 		deletedURLUseCase:    deletedURLUseCase,
 		resolveURLUseCase:    resolveURLUseCase,
 	}
+}
+
+func (h *URLHandler) buildShortURL(shortCode string) string {
+	return h.baseURL + "/" + shortCode
 }
 
 // @Summary		Create a new short URL
@@ -71,7 +79,7 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 		return err
 	}
 
-	shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
+	shortURL := h.buildShortURL(urlEntity.ShortCode)
 
 	return c.Status(fiber.StatusCreated).JSON(response.ToCreateURLResponse(urlEntity, shortURL))
 }
@@ -113,7 +121,7 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 
 	items := make([]*response.ListURLResponse, len(urls))
 	for i, urlEntity := range urls {
-		shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
+		shortURL := h.buildShortURL(urlEntity.ShortCode)
 		items[i] = response.ToListURLResponse(urlEntity, shortURL)
 	}
 
@@ -155,7 +163,7 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 		return err
 	}
 
-	shortURL := c.BaseURL() + "/" + urlEntity.ShortCode
+	shortURL := h.buildShortURL(urlEntity.ShortCode)
 	return c.Status(fiber.StatusOK).JSON(response.ToGetURLDetailsResponse(urlEntity, shortURL))
 }
 

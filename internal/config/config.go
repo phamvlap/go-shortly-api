@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -37,8 +38,17 @@ type SwaggerConfig struct {
 type AppConfig struct {
 	Name      string
 	Port      string
+	BaseURL   string
 	Env       string
 	SecretKey []byte
+}
+
+func (a AppConfig) BaseHost() string {
+	parsed, err := url.Parse(a.BaseURL)
+	if err != nil {
+		return ""
+	}
+	return parsed.Host
 }
 
 type DatabaseConfig struct {
@@ -121,11 +131,14 @@ func Load() (*Config, error) {
 	}
 
 	appEnv := getEnv("APP_ENV", "development")
+	appPort := getEnv("APP_PORT", "8080")
+	defaultBaseURL := fmt.Sprintf("http://localhost:%s", appPort)
 
 	cfg := &Config{
 		App: AppConfig{
 			Name:      getEnv("APP_NAME", "shortly-api"),
-			Port:      getEnv("APP_PORT", "8080"),
+			Port:      appPort,
+			BaseURL:   strings.TrimRight(strings.TrimSpace(getEnv("APP_BASE_URL", defaultBaseURL)), "/"),
 			Env:       appEnv,
 			SecretKey: []byte(getEnv("APP_SECRET_KEY", defaultAppSecretKey)),
 		},
@@ -174,6 +187,15 @@ func Load() (*Config, error) {
 }
 
 func (c *Config) Validate() error {
+	c.App.BaseURL = strings.TrimRight(strings.TrimSpace(c.App.BaseURL), "/")
+	if c.App.BaseURL == "" {
+		return errors.New("APP_BASE_URL must not be empty")
+	}
+	parsedBaseURL, err := url.ParseRequestURI(c.App.BaseURL)
+	if err != nil || (parsedBaseURL.Scheme != "http" && parsedBaseURL.Scheme != "https") || parsedBaseURL.Hostname() == "" {
+		return errors.New("APP_BASE_URL must be a valid http or https URL")
+	}
+
 	if len(c.App.SecretKey) == 0 {
 		return errors.New("APP_SECRET_KEY must not be empty")
 	}

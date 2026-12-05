@@ -14,7 +14,7 @@ type RefreshTokenModel struct {
 	ExpiresAt time.Time  `gorm:"type:timestamptz;not null"`
 	RevokedAt *time.Time `gorm:"type:timestamptz"`
 
-	User *UserModel `gorm:"foreignKey:UserID;reference:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
+	User *UserModel `gorm:"foreignKey:UserID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (RefreshTokenModel) TableName() string {

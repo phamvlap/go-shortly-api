@@ -15,7 +15,7 @@ type URLModel struct {
 	Status      url.Status `gorm:"type:varchar(20);not null"`
 	ExpiresAt   *time.Time `gorm:"type:timestamptz"`
 
-	User *UserModel `gorm:"foreignKey:UserID;reference:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
+	User *UserModel `gorm:"foreignKey:UserID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
 }
 
 func (URLModel) TableName() string {

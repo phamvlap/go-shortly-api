@@ -59,7 +59,7 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 	}
 
 	// Fetch paginated results with offset and limit
-	urlModels, err = query.Offset(offset).Limit(limit).Order("created_at, id DESC").Find(ctx)
+	urlModels, err = query.Offset(offset).Limit(limit).Order("created_at DESC, id DESC").Find(ctx)
 	if err != nil {
 		return nil, 0, err
 	}

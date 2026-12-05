@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -220,10 +221,18 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 		if errors.Is(err, url.ErrURLNotFound) {
 			return c.Status(fiber.StatusNotFound).SendString("URL not found or has expired")
 		}
+		slog.ErrorContext(
+			c.Context(),
+			"failed to resolve short URL",
+			"method", c.Method(),
+			"path", c.Path(),
+			"short_code", shortCode,
+			"error", err,
+		)
 		return c.Status(fiber.StatusInternalServerError).SendString("Internal server error")
 	}
 
-	c.Set("Cache-Control", "private, max-age=60")
+	c.Set("Cache-Control", "no-store")
 
-	return c.Redirect().To(originalURL)
+	return c.Redirect().Status(fiber.StatusFound).To(originalURL)
 }

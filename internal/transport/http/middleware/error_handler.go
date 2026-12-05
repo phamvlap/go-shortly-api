@@ -41,6 +41,9 @@ func mapDomainError(err error) (int, string, string, bool) {
 	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists), errors.Is(err, url.ErrShortCodeAlreadyExists):
 		return fiber.StatusConflict, "already_exists", err.Error(), true
 
+	case errors.Is(err, url.ErrInvalidOriginalURL):
+		return fiber.StatusBadRequest, "invalid_original_url", err.Error(), true
+
 	case errors.Is(err, user.ErrEmailAlreadyVerified):
 		return fiber.StatusBadRequest, "email_already_verified", err.Error(), true
 

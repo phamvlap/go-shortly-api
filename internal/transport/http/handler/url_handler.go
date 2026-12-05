@@ -61,7 +61,7 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 		return err
 	}
 
-	urlEntity, err := h.createURLUseCase.Execute(c.Context(), &appurl.CreateURLInput{
+	urlEntity, err := h.createURLUseCase.Execute(c.Context(), appurl.CreateURLInput{
 		UserID:      principal.UserID,
 		OriginalURL: body.OriginalURL,
 	})

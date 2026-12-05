@@ -58,7 +58,7 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 	}
 
 	val, err := uc.sfGroup.Do(input.ShortCode, func() (any, error) {
-		urlEntity, dbErr := uc.urlRepository.ResolveByCCode(ctx, input.ShortCode)
+		urlEntity, dbErr := uc.urlRepository.GetByShortCode(ctx, input.ShortCode)
 		if dbErr != nil {
 			if errors.Is(dbErr, url.ErrURLNotFound) {
 				// Cache the not found result to prevent future database lookups

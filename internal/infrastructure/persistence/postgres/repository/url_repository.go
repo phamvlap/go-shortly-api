@@ -103,7 +103,7 @@ func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid
 	return deleted.ShortCode, nil
 }
 
-func (r *URLRepository) ResolveByCCode(ctx context.Context, shortCode string) (*url.URL, error) {
+func (r *URLRepository) GetByShortCode(ctx context.Context, shortCode string) (*url.URL, error) {
 	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("short_code = ?", shortCode).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

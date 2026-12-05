@@ -20,7 +20,7 @@ type URLHandler struct {
 	createURLUseCase     *appurl.CreateURLUseCase
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
-	deletedURLUseCase    *appurl.DeleteURLUseCase
+	deleteURLUseCase    *appurl.DeleteURLUseCase
 	resolveURLUseCase    *appurl.ResolveURLUseCase
 }
 
@@ -29,7 +29,7 @@ func NewURLHandler(
 	createURLUseCase *appurl.CreateURLUseCase,
 	listURLsUseCase *appurl.ListURLsUseCase,
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase,
-	deletedURLUseCase *appurl.DeleteURLUseCase,
+	deleteURLUseCase *appurl.DeleteURLUseCase,
 	resolveURLUseCase *appurl.ResolveURLUseCase,
 ) *URLHandler {
 	return &URLHandler{
@@ -37,7 +37,7 @@ func NewURLHandler(
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
-		deletedURLUseCase:    deletedURLUseCase,
+		deleteURLUseCase:    deleteURLUseCase,
 		resolveURLUseCase:    resolveURLUseCase,
 	}
 }
@@ -191,7 +191,7 @@ func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
 		return err
 	}
 
-	err = h.deletedURLUseCase.Execute(c.Context(), appurl.DeleteURLInput{
+	err = h.deleteURLUseCase.Execute(c.Context(), appurl.DeleteURLInput{
 		UserID: principal.UserID,
 		UrlID:  urlID,
 	})

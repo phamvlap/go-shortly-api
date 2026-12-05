@@ -10,6 +10,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type URLRepository struct {
@@ -85,17 +86,21 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 	return urlEntity, nil
 }
 
-func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) error {
-	rowsAffected, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND id = ?", userID, urlID).Delete(ctx)
-	if err != nil {
-		return err
+func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error) {
+	var deleted model.URLModel
+	tx := dbFromContext(ctx, r.db).WithContext(ctx).
+		Clauses(clause.Returning{Columns: []clause.Column{{Name: "short_code"}}}).
+		Where("user_id = ? AND id = ?", userID, urlID).
+		Delete(&deleted)
+	if tx.Error != nil {
+		return "", tx.Error
 	}
 
-	if rowsAffected == 0 {
-		return url.ErrURLNotFound
+	if tx.RowsAffected == 0 {
+		return "", url.ErrURLNotFound
 	}
 
-	return nil
+	return deleted.ShortCode, nil
 }
 
 func (r *URLRepository) ResolveByCCode(ctx context.Context, shortCode string) (*url.URL, error) {

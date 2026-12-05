@@ -263,7 +263,7 @@ func buildURLHandler(repos *repoDeps, services *serviceDeps) *handler.URLHandler
 		url.NewCreateURLUseCase(repos.url),
 		url.NewListURLsUseCase(repos.url),
 		url.NewGetURLDetailsUseCase(repos.url),
-		url.NewDeleteURLUseCase(repos.url),
+		url.NewDeleteURLUseCase(repos.url, services.urlCache),
 		url.NewResolveURLUseCase(repos.url, services.urlCache, nil),
 	)
 }

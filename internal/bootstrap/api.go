@@ -83,7 +83,14 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 	}()
 
 	repos := initRepositories(infra.gormDB)
-	services := initServices(cfg, infra)
+	services, err := initServices(cfg, infra)
+	if err != nil {
+		return nil, nil, err
+	}
+	cleanup = func() {
+		services.urlCache.Close()
+		infra.close()
+	}
 
 	authHandler, err := buildAuthHandler(cfg, repos, services)
 	if err != nil {
@@ -169,7 +176,12 @@ func initRepositories(db *gorm.DB) *repoDeps {
 	}
 }
 
-func initServices(cfg *config.Config, infra *infraDeps) *serviceDeps {
+func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
+	urlCache, err := infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute)
+	if err != nil {
+		return nil, fmt.Errorf("init url cache: %w", err)
+	}
+
 	return &serviceDeps{
 		passwordHasher: infraauth.NewBcryptHasher(),
 		jwtAuth: infraauth.NewJWTAuth(
@@ -180,8 +192,8 @@ func initServices(cfg *config.Config, infra *infraDeps) *serviceDeps {
 		),
 		opaqueTokenGenerator: infraauth.NewOpaqueTokenGenerator(),
 		taskProducer:         queue.NewProducer(infra.asynqClient),
-		urlCache:             infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute),
-	}
+		urlCache:             urlCache,
+	}, nil
 }
 
 func buildHealthHandler(infra *infraDeps) *handler.HealthHandler {

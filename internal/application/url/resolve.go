@@ -3,16 +3,18 @@ package url
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
-	"github.com/golang/groupcache/singleflight"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
 	defaultCacheDuration            = 24 * time.Hour
 	shortLivedNotFoundCacheDuration = 30 * time.Second
+	defaultSingleflightTimeout      = 5 * time.Second
 	maxShortCodeLength              = 32
 )
 
@@ -44,48 +46,60 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 	}
 
 	// Check the cache first
-	urlEntity, cacheResult, err := uc.urlCache.Get(ctx, input.ShortCode)
-	if err != nil {
-		return "", err
+	if uc.urlCache != nil {
+		urlEntity, cacheResult, err := uc.urlCache.Get(ctx, input.ShortCode)
+		if err != nil {
+			slog.WarnContext(ctx, "URL cache get failed, falling back to database", "short_code", input.ShortCode, "error", err)
+		} else {
+			if cacheResult == ports.CacheNotFoundSentinel {
+				return "", url.ErrURLNotFound
+			}
+
+			if cacheResult == ports.CacheHit && urlEntity != nil {
+				return uc.handleResolvedURL(ctx, urlEntity, input)
+			}
+		}
 	}
 
-	if cacheResult == ports.CacheNotFoundSentinel {
-		return "", url.ErrURLNotFound
-	}
+	ch := uc.sfGroup.DoChan(input.ShortCode, func() (any, error) {
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultSingleflightTimeout)
+		defer cancel()
 
-	if cacheResult == ports.CacheHit && urlEntity != nil {
-		return uc.handleResolvedURL(urlEntity, input.ShortCode, input.IpAddress, input.UserAgent, input.Referer)
-	}
-
-	val, err := uc.sfGroup.Do(input.ShortCode, func() (any, error) {
-		urlEntity, dbErr := uc.urlRepository.GetByShortCode(ctx, input.ShortCode)
+		urlEntity, dbErr := uc.urlRepository.GetByShortCode(dbCtx, input.ShortCode)
 		if dbErr != nil {
 			if errors.Is(dbErr, url.ErrURLNotFound) {
 				// Cache the not found result to prevent future database lookups
-				cacheErr := uc.urlCache.SetNotFound(ctx, input.ShortCode, shortLivedNotFoundCacheDuration)
-				if cacheErr != nil {
-					return nil, cacheErr
-				}
+				uc.cacheNotFound(dbCtx, input.ShortCode)
 			}
 			return nil, dbErr
 		}
 
-		// Cache the resolved URL
-		cacheErr := uc.urlCache.Set(ctx, input.ShortCode, urlEntity, defaultCacheDuration)
-		if cacheErr != nil {
-			return nil, cacheErr
+		now := time.Now().UTC()
+		if urlEntity.IsExpired(now) || urlEntity.IsDisabled() {
+			uc.cacheNotFound(dbCtx, input.ShortCode)
+			return nil, url.ErrURLNotFound
 		}
+
+		// Cache the resolved URL with TTL capped to ExpiresAt
+		if ttl := computeCacheTTL(urlEntity.ExpiresAt, now); ttl > 0 {
+			uc.cacheURL(dbCtx, input.ShortCode, urlEntity, ttl)
+		}
+
 		return urlEntity, nil
 	})
 
-	if err != nil {
-		return "", err
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return "", res.Err
+		}
+		return uc.handleResolvedURL(ctx, res.Val.(*url.URL), input)
 	}
-
-	return uc.handleResolvedURL(val.(*url.URL), input.ShortCode, input.IpAddress, input.UserAgent, input.Referer)
 }
 
-func (uc *ResolveURLUseCase) handleResolvedURL(entity *url.URL, shortCode string, ipAddress string, userAgent string, referer string) (string, error) {
+func (uc *ResolveURLUseCase) handleResolvedURL(ctx context.Context, entity *url.URL, input ResolveURLInput) (string, error) {
 	now := time.Now().UTC()
 
 	// Check if the URL is expired
@@ -100,18 +114,54 @@ func (uc *ResolveURLUseCase) handleResolvedURL(entity *url.URL, shortCode string
 
 	// Track the click asynchronously
 	if uc.clickTracker != nil {
-		uc.clickTracker.Track(
+		if err := uc.clickTracker.Track(
 			ports.ClickEvent{
-				ShortCode: shortCode,
-				IPAddress: ipAddress,
-				UserAgent: userAgent,
-				Referer:   referer,
+				UrlID:     entity.ID,
+				ShortCode: input.ShortCode,
+				IPAddress: input.IpAddress,
+				UserAgent: input.UserAgent,
+				Referer:   input.Referer,
 				Timestamp: now,
 			},
-		)
+		); err != nil {
+			slog.WarnContext(ctx, "failed to track URL click", "url_id", entity.ID, "short_code", input.ShortCode, "error", err)
+		}
 	}
 
 	return entity.OriginalURL, nil
+}
+
+func (uc *ResolveURLUseCase) cacheURL(ctx context.Context, shortCode string, entity *url.URL, ttl time.Duration) {
+	if uc.urlCache == nil {
+		return
+	}
+	if err := uc.urlCache.Set(ctx, shortCode, entity, ttl); err != nil {
+		slog.WarnContext(ctx, "failed to cache resolved URL", "short_code", shortCode, "error", err)
+	}
+}
+
+func (uc *ResolveURLUseCase) cacheNotFound(ctx context.Context, shortCode string) {
+	if uc.urlCache == nil {
+		return
+	}
+	if err := uc.urlCache.SetNotFound(ctx, shortCode, shortLivedNotFoundCacheDuration); err != nil {
+		slog.WarnContext(ctx, "failed to cache not-found URL sentinel", "short_code", shortCode, "error", err)
+	}
+}
+
+func computeCacheTTL(expiresAt *time.Time, now time.Time) time.Duration {
+	if expiresAt == nil {
+		return defaultCacheDuration
+	}
+
+	remaining := expiresAt.Sub(now)
+	if remaining <= 0 {
+		return 0
+	}
+	if remaining < defaultCacheDuration {
+		return remaining
+	}
+	return defaultCacheDuration
 }
 
 func isValidShortCode(code string) bool {

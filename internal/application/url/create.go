@@ -24,7 +24,7 @@ const (
 
 type CreateURLInput struct {
 	UserID      uuid.UUID `json:"user_id" validate:"required,uuid"`
-	OriginalURL string    `json:"original_url" validate:"required,max=2048"`
+	OriginalURL string    `json:"original_url" validate:"required"`
 }
 
 type CreateURLUseCase struct {

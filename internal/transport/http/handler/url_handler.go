@@ -20,7 +20,7 @@ type URLHandler struct {
 	createURLUseCase     *appurl.CreateURLUseCase
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
-	deleteURLUseCase    *appurl.DeleteURLUseCase
+	deleteURLUseCase     *appurl.DeleteURLUseCase
 	resolveURLUseCase    *appurl.ResolveURLUseCase
 }
 
@@ -37,7 +37,7 @@ func NewURLHandler(
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
-		deleteURLUseCase:    deleteURLUseCase,
+		deleteURLUseCase:     deleteURLUseCase,
 		resolveURLUseCase:    resolveURLUseCase,
 	}
 }
@@ -240,6 +240,8 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).SendString("Internal server error")
 	}
 
+	// Set Cache-Control header to no-store to prevent caching of the redirect response
+	// Each request to the short URL should be processed individually to ensure accurate tracking and resolution.
 	c.Set("Cache-Control", "no-store")
 
 	return c.Redirect().Status(fiber.StatusFound).To(originalURL)

@@ -169,8 +169,7 @@ func isValidShortCode(code string) bool {
 		return false
 	}
 
-	for i := range len(code) {
-		c := code[i]
+	for _, c := range code {
 		isDigit := c >= '0' && c <= '9'
 		isUpper := c >= 'A' && c <= 'Z'
 		isLower := c >= 'a' && c <= 'z'

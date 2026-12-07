@@ -73,7 +73,7 @@ func (c *MultiTierURLCache) Get(ctx context.Context, shortCode string) (*url.URL
 	}
 
 	// If not found in L1 cache or expired, check Redis (L2 cache)
-	key := urlCacheKeyPrefix + shortCode
+	key := urlCacheKey(shortCode)
 	result, err := c.redisClient.Get(ctx, key).Result()
 	if err != nil {
 		if !errors.Is(err, redis.Nil) {
@@ -119,7 +119,7 @@ func (c *MultiTierURLCache) Set(ctx context.Context, shortCode string, entity *u
 	}
 
 	// Set in Redis (L2 cache)
-	key := urlCacheKeyPrefix + shortCode
+	key := urlCacheKey(shortCode)
 
 	data, err := json.Marshal(entity)
 	if err != nil {
@@ -138,7 +138,7 @@ func (c *MultiTierURLCache) SetNotFound(ctx context.Context, shortCode string, t
 	}
 
 	// Set in Redis (L2 cache) with the notFoundSentinel
-	key := urlCacheKeyPrefix + shortCode
+	key := urlCacheKey(shortCode)
 	return c.redisClient.Set(ctx, key, notFoundSentinel, ttl).Err()
 }
 
@@ -152,8 +152,12 @@ func (c *MultiTierURLCache) Delete(ctx context.Context, shortCode string) error 
 	}
 
 	// Delete from Redis (L2 cache)
-	key := urlCacheKeyPrefix + shortCode
+	key := urlCacheKey(shortCode)
 	return c.redisClient.Del(ctx, key).Err()
+}
+
+func urlCacheKey(shortCode string) string {
+	return urlCacheKeyPrefix + shortCode
 }
 
 func (c *MultiTierURLCache) setL1(shortCode string, entry l1Entry, ttl time.Duration) {

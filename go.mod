@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	ariga.io/atlas-provider-gorm v0.6.1
+	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gofiber/contrib/v3/swaggo v1.0.16
@@ -92,6 +93,7 @@ require (
 	github.com/tinylib/msgp v1.6.5 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.78.0 // indirect
+	github.com/yuin/gopher-lua v1.1.1 // indirect
 	github.com/zeebo/errs v1.4.0 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.1.0 // indirect

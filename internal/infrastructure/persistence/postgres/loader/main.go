@@ -23,4 +23,12 @@ func main() {
 	}
 
 	io.WriteString(os.Stdout, statements)
+
+	analyticsSQL, err := os.ReadFile("internal/infrastructure/persistence/postgres/schema/analytics.sql")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to read analytics.sql: %v\n", err)
+		os.Exit(1)
+	}
+
+	io.WriteString(os.Stdout, string(analyticsSQL))
 }

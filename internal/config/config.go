@@ -12,18 +12,25 @@ import (
 )
 
 const (
-	defaultAppSecretKey = "default_secret_key"
-	defaultJWTSecretKey = "default_jwt_secret_key"
-	minSecretKeyLength  = 32
+	EnvDevelopment = "development"
+	EnvStaging     = "staging"
+	EnvProduction  = "production"
+
+	defaultAppSecretKey       = "default_secret_key"
+	defaultJWTSecretKey       = "default_jwt_secret_key"
+	defaultClickVisitorSecret = "default_click_visitor_secret"
+	minSecretKeyLength        = 32
 )
 
 type Config struct {
-	App     AppConfig
-	DB      DatabaseConfig
-	Redis   RedisConfig
-	Resend  ResendConfig
-	Auth    AuthConfig
-	Swagger SwaggerConfig
+	App       AppConfig
+	DB        DatabaseConfig
+	Redis     RedisConfig
+	Resend    ResendConfig
+	Auth      AuthConfig
+	Swagger   SwaggerConfig
+	Click     ClickConfig
+	HTTPProxy HTTPProxyConfig
 }
 
 type SwaggerConfig struct {
@@ -49,6 +56,18 @@ func (a AppConfig) BaseHost() string {
 		return ""
 	}
 	return parsed.Host
+}
+
+func (a AppConfig) IsDevelopment() bool {
+	return strings.EqualFold(strings.TrimSpace(a.Env), EnvDevelopment)
+}
+
+func (a AppConfig) IsStaging() bool {
+	return strings.EqualFold(strings.TrimSpace(a.Env), EnvStaging)
+}
+
+func (a AppConfig) IsProduction() bool {
+	return strings.EqualFold(strings.TrimSpace(a.Env), EnvProduction)
 }
 
 type DatabaseConfig struct {
@@ -86,43 +105,20 @@ type ResendConfig struct {
 	FromEmail string
 }
 
-func getEnv(key string, defaultValue string) string {
-	value := os.Getenv(key)
-	if value == "" {
-		return defaultValue
-	}
-
-	return value
+type ClickConfig struct {
+	Enabled       bool
+	BufferSize    int
+	BatchSize     int
+	FlushInterval time.Duration
+	TaskMaxRetry  int
+	TaskTimeout   time.Duration
+	VisitorSecret []byte
 }
 
-func getEnvAsInt(name string, defaultValue int) int {
-	valueStr := os.Getenv(name)
-	if valueStr == "" {
-		return defaultValue
-	}
-
-	var value int
-	_, err := fmt.Sscanf(valueStr, "%d", &value)
-	if err != nil {
-		return defaultValue
-	}
-
-	return value
-}
-
-func getEnvAsBool(name string, defaultValue bool) bool {
-	valueStr := os.Getenv(name)
-	if valueStr == "" {
-		return defaultValue
-	}
-
-	var value bool
-	_, err := fmt.Sscanf(valueStr, "%t", &value)
-	if err != nil {
-		return defaultValue
-	}
-
-	return value
+type HTTPProxyConfig struct {
+	TrustProxy     bool
+	TrustedProxies []string
+	ProxyHeader    string
 }
 
 func Load() (*Config, error) {
@@ -130,20 +126,22 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	appEnv := getEnv("APP_ENV", "development")
+	appEnv := strings.TrimSpace(getEnv("APP_ENV", EnvDevelopment))
 	appPort := getEnv("APP_PORT", "8080")
 	defaultBaseURL := fmt.Sprintf("http://localhost:%s", appPort)
 
+	appCfg := AppConfig{
+		Name:      getEnv("APP_NAME", "shortly-api"),
+		Port:      appPort,
+		BaseURL:   strings.TrimRight(strings.TrimSpace(getEnv("APP_BASE_URL", defaultBaseURL)), "/"),
+		Env:       appEnv,
+		SecretKey: []byte(getEnv("APP_SECRET_KEY", defaultAppSecretKey)),
+	}
+
 	cfg := &Config{
-		App: AppConfig{
-			Name:      getEnv("APP_NAME", "shortly-api"),
-			Port:      appPort,
-			BaseURL:   strings.TrimRight(strings.TrimSpace(getEnv("APP_BASE_URL", defaultBaseURL)), "/"),
-			Env:       appEnv,
-			SecretKey: []byte(getEnv("APP_SECRET_KEY", defaultAppSecretKey)),
-		},
+		App: appCfg,
 		Swagger: SwaggerConfig{
-			Enabled:       getEnvAsBool("SWAGGER_ENABLED", appEnv != "production"),
+			Enabled:       getEnvAsBool("SWAGGER_ENABLED", !appCfg.IsProduction()),
 			Path:          getEnv("SWAGGER_PATH", "/swagger/*"),
 			Host:          getEnv("SWAGGER_HOST", ""),
 			BasePath:      getEnv("SWAGGER_BASE_PATH", "/"),
@@ -177,6 +175,20 @@ func Load() (*Config, error) {
 			AccessTokenTTL:  time.Duration(getEnvAsInt("AUTH_ACCESS_TOKEN_TTL", 15)) * time.Minute,
 			RefreshTokenTTL: time.Duration(getEnvAsInt("AUTH_REFRESH_TOKEN_TTL", 7*24*60)) * time.Minute, // 7 days
 		},
+		Click: ClickConfig{
+			Enabled:       getEnvAsBool("CLICK_TRACKING_ENABLED", false),
+			BufferSize:    getEnvAsInt("CLICK_BUFFER_SIZE", 10000),
+			BatchSize:     getEnvAsInt("CLICK_BATCH_SIZE", 200),
+			FlushInterval: getEnvAsDuration("CLICK_FLUSH_INTERVAL", time.Second),
+			TaskMaxRetry:  getEnvAsInt("CLICK_TASK_MAX_RETRY", 5),
+			TaskTimeout:   getEnvAsDuration("CLICK_TASK_TIMEOUT", 30*time.Second),
+			VisitorSecret: []byte(getEnv("CLICK_VISITOR_SECRET", defaultClickVisitorSecret)),
+		},
+		HTTPProxy: HTTPProxyConfig{
+			TrustProxy:     getEnvAsBool("HTTP_TRUST_PROXY", false),
+			TrustedProxies: getEnvAsStringSlice("HTTP_TRUSTED_PROXIES"),
+			ProxyHeader:    strings.TrimSpace(getEnv("HTTP_PROXY_HEADER", "X-Forwarded-For")),
+		},
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -196,11 +208,13 @@ func (c *Config) Validate() error {
 		return errors.New("APP_BASE_URL must be a valid http or https URL")
 	}
 
-	if len(c.App.SecretKey) == 0 {
-		return errors.New("APP_SECRET_KEY must not be empty")
+	isDevelopment := c.App.IsDevelopment()
+
+	if err := validateSecret("APP_SECRET_KEY", c.App.SecretKey, defaultAppSecretKey, isDevelopment); err != nil {
+		return err
 	}
-	if len(c.Auth.JWTSecretKey) == 0 {
-		return errors.New("AUTH_JWT_SECRET_KEY must not be empty")
+	if err := validateSecret("AUTH_JWT_SECRET_KEY", c.Auth.JWTSecretKey, defaultJWTSecretKey, isDevelopment); err != nil {
+		return err
 	}
 	if strings.TrimSpace(c.Auth.JWTIssuer) == "" {
 		return errors.New("AUTH_JWT_ISSUER must not be empty")
@@ -215,20 +229,48 @@ func (c *Config) Validate() error {
 		return errors.New("AUTH_REFRESH_TOKEN_TTL must be greater than 0")
 	}
 
-	if !strings.EqualFold(strings.TrimSpace(c.App.Env), "development") {
-		if string(c.App.SecretKey) == defaultAppSecretKey {
-			return errors.New("APP_SECRET_KEY must not use the default value outside development")
+	if c.Click.Enabled {
+		if c.Click.BufferSize <= 0 {
+			return errors.New("CLICK_BUFFER_SIZE must be greater than 0")
 		}
-		if len(c.App.SecretKey) < minSecretKeyLength {
-			return fmt.Errorf("APP_SECRET_KEY must be at least %d bytes outside development", minSecretKeyLength)
+		if c.Click.BatchSize <= 0 {
+			return errors.New("CLICK_BATCH_SIZE must be greater than 0")
 		}
-		if string(c.Auth.JWTSecretKey) == defaultJWTSecretKey {
-			return errors.New("AUTH_JWT_SECRET_KEY must not use the default value outside development")
+		if c.Click.FlushInterval <= 0 {
+			return errors.New("CLICK_FLUSH_INTERVAL must be greater than 0")
 		}
-		if len(c.Auth.JWTSecretKey) < minSecretKeyLength {
-			return fmt.Errorf("AUTH_JWT_SECRET_KEY must be at least %d bytes outside development", minSecretKeyLength)
+		if c.Click.TaskMaxRetry < 0 {
+			return errors.New("CLICK_TASK_MAX_RETRY must be greater than or equal to 0")
+		}
+		if c.Click.TaskTimeout <= 0 {
+			return errors.New("CLICK_TASK_TIMEOUT must be greater than 0")
+		}
+		if err := validateSecret("CLICK_VISITOR_SECRET", c.Click.VisitorSecret, defaultClickVisitorSecret, isDevelopment); err != nil {
+			return err
 		}
 	}
 
+	if c.HTTPProxy.TrustProxy {
+		c.HTTPProxy.ProxyHeader = strings.TrimSpace(c.HTTPProxy.ProxyHeader)
+		if c.HTTPProxy.ProxyHeader == "" {
+			return errors.New("HTTP_PROXY_HEADER must not be empty when HTTP_TRUST_PROXY is true")
+		}
+	}
+
+	return nil
+}
+
+func validateSecret(name string, secret []byte, defaultValue string, isDevelopment bool) error {
+	if len(secret) == 0 {
+		return fmt.Errorf("%s must not be empty", name)
+	}
+	if !isDevelopment {
+		if string(secret) == defaultValue {
+			return fmt.Errorf("%s must not use the default value outside %s", name, EnvDevelopment)
+		}
+		if len(secret) < minSecretKeyLength {
+			return fmt.Errorf("%s must be at least %d bytes outside %s", name, minSecretKeyLength, EnvDevelopment)
+		}
+	}
 	return nil
 }

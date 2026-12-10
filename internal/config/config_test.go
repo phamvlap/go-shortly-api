@@ -12,7 +12,7 @@ func validProdConfig() *Config {
 			Name:      "shortly-api",
 			Port:      "8080",
 			BaseURL:   "https://short.ly",
-			Env:       "production",
+			Env:       EnvProduction,
 			SecretKey: []byte(strings.Repeat("a", 32)),
 		},
 		Auth: AuthConfig{
@@ -153,6 +153,99 @@ func TestConfigValidate(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("click tracking validation when enabled", func(t *testing.T) {
+		validClick := func() ClickConfig {
+			return ClickConfig{
+				Enabled:       true,
+				BufferSize:    10000,
+				BatchSize:     200,
+				FlushInterval: time.Second,
+				TaskMaxRetry:  5,
+				TaskTimeout:   30 * time.Second,
+				VisitorSecret: []byte(strings.Repeat("c", 32)),
+			}
+		}
+
+		// Valid in production
+		cfg := validProdConfig()
+		cfg.Click = validClick()
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("expected valid click config in production, got %v", err)
+		}
+
+		// Development allows default visitor secret
+		cfg = validProdConfig()
+		cfg.App.Env = "development"
+		cfg.Click = validClick()
+		cfg.Click.VisitorSecret = []byte(defaultClickVisitorSecret)
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("expected default click secret allowed in development, got %v", err)
+		}
+
+		// Empty visitor secret rejected even in development
+		cfg = validProdConfig()
+		cfg.App.Env = "development"
+		cfg.Click = validClick()
+		cfg.Click.VisitorSecret = nil
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("expected error for empty click visitor secret in development")
+		}
+
+		// Production rejects default and short (<32 bytes) visitor secret
+		cfg = validProdConfig()
+		cfg.Click = validClick()
+		cfg.Click.VisitorSecret = []byte(defaultClickVisitorSecret)
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("expected error for default click visitor secret in production")
+		}
+
+		cfg = validProdConfig()
+		cfg.Click = validClick()
+		cfg.Click.VisitorSecret = []byte(strings.Repeat("c", 31))
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("expected error for 31-byte click visitor secret in production")
+		}
+
+		// Numeric and duration bounds
+		cases := []struct {
+			name   string
+			mutate func(*ClickConfig)
+		}{
+			{name: "zero buffer", mutate: func(c *ClickConfig) { c.BufferSize = 0 }},
+			{name: "zero batch", mutate: func(c *ClickConfig) { c.BatchSize = 0 }},
+			{name: "zero flush interval", mutate: func(c *ClickConfig) { c.FlushInterval = 0 }},
+			{name: "negative retry", mutate: func(c *ClickConfig) { c.TaskMaxRetry = -1 }},
+			{name: "zero task timeout", mutate: func(c *ClickConfig) { c.TaskTimeout = 0 }},
+		}
+		for _, tc := range cases {
+			cfg = validProdConfig()
+			cfg.Click = validClick()
+			tc.mutate(&cfg.Click)
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("expected error for %s", tc.name)
+			}
+		}
+	})
+
+	t.Run("http proxy validation when TrustProxy is enabled", func(t *testing.T) {
+		cfg := validProdConfig()
+		cfg.HTTPProxy = HTTPProxyConfig{
+			TrustProxy:  true,
+			ProxyHeader: "   ",
+		}
+		if err := cfg.Validate(); err == nil {
+			t.Fatal("expected error for empty HTTP_PROXY_HEADER when TrustProxy is true")
+		}
+
+		cfg.HTTPProxy.ProxyHeader = " CF-Connecting-IP "
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("expected valid HTTPProxy config, got %v", err)
+		}
+		if cfg.HTTPProxy.ProxyHeader != "CF-Connecting-IP" {
+			t.Fatalf("expected trimmed ProxyHeader, got %q", cfg.HTTPProxy.ProxyHeader)
+		}
+	})
 }
 
 func TestAppConfig_BaseHost(t *testing.T) {
@@ -173,6 +266,67 @@ func TestAppConfig_BaseHost(t *testing.T) {
 	}
 }
 
+func TestAppConfig_EnvHelpers(t *testing.T) {
+	tests := []struct {
+		env    string
+		isDev  bool
+		isStg  bool
+		isProd bool
+	}{
+		{env: EnvDevelopment, isDev: true},
+		{env: "  DEVELOPMENT ", isDev: true},
+		{env: EnvStaging, isStg: true},
+		{env: " Staging ", isStg: true},
+		{env: EnvProduction, isProd: true},
+		{env: " PRODUCTION ", isProd: true},
+		{env: "unknown"},
+	}
+
+	for _, tc := range tests {
+		cfg := AppConfig{Env: tc.env}
+		if cfg.IsDevelopment() != tc.isDev || cfg.IsStaging() != tc.isStg || cfg.IsProduction() != tc.isProd {
+			t.Fatalf("AppConfig{Env:%q}: got (dev=%v, stg=%v, prod=%v), want (%v, %v, %v)",
+				tc.env, cfg.IsDevelopment(), cfg.IsStaging(), cfg.IsProduction(), tc.isDev, tc.isStg, tc.isProd)
+		}
+	}
+}
+
+func TestEnvHelpers(t *testing.T) {
+	t.Setenv("TEST_INT_VALID", " 42 ")
+	t.Setenv("TEST_INT_BAD", "12abc")
+	t.Setenv("TEST_BOOL_VALID", " true ")
+	t.Setenv("TEST_BOOL_BAD", "yes")
+	t.Setenv("TEST_DUR_VALID", " 500ms ")
+	t.Setenv("TEST_DUR_BAD", "500")
+	t.Setenv("TEST_SLICE_VALID", " a , , b ")
+	t.Setenv("TEST_SLICE_EMPTY", " , , ")
+
+	if got := getEnvAsInt("TEST_INT_VALID", 1); got != 42 {
+		t.Fatalf("getEnvAsInt valid = %d, want 42", got)
+	}
+	if got := getEnvAsInt("TEST_INT_BAD", 7); got != 7 {
+		t.Fatalf("getEnvAsInt bad = %d, want 7", got)
+	}
+	if got := getEnvAsBool("TEST_BOOL_VALID", false); !got {
+		t.Fatal("getEnvAsBool valid = false, want true")
+	}
+	if got := getEnvAsBool("TEST_BOOL_BAD", true); !got {
+		t.Fatal("getEnvAsBool bad = false, want default true")
+	}
+	if got := getEnvAsDuration("TEST_DUR_VALID", time.Second); got != 500*time.Millisecond {
+		t.Fatalf("getEnvAsDuration valid = %v, want 500ms", got)
+	}
+	if got := getEnvAsDuration("TEST_DUR_BAD", time.Second); got != time.Second {
+		t.Fatalf("getEnvAsDuration bad = %v, want 1s", got)
+	}
+	if got := getEnvAsStringSlice("TEST_SLICE_VALID"); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("getEnvAsStringSlice valid = %v, want [a b]", got)
+	}
+	if got := getEnvAsStringSlice("TEST_SLICE_EMPTY"); got != nil {
+		t.Fatalf("getEnvAsStringSlice empty = %v, want nil", got)
+	}
+}
+
 func TestRedisConfig_GetAddress(t *testing.T) {
 	got := (RedisConfig{Host: "127.0.0.1", Port: "6379"}).GetAddress()
 	if got != "127.0.0.1:6379" {
@@ -189,6 +343,9 @@ func TestLoad(t *testing.T) {
 			"APP_ENV", "APP_PORT", "APP_BASE_URL", "APP_NAME", "APP_SECRET_KEY",
 			"SWAGGER_ENABLED", "REDIS_DB", "REDIS_TLS_ENABLED",
 			"AUTH_JWT_SECRET_KEY", "AUTH_ACCESS_TOKEN_TTL", "AUTH_REFRESH_TOKEN_TTL",
+			"CLICK_TRACKING_ENABLED", "CLICK_BUFFER_SIZE", "CLICK_BATCH_SIZE",
+			"CLICK_FLUSH_INTERVAL", "CLICK_TASK_MAX_RETRY", "CLICK_TASK_TIMEOUT", "CLICK_VISITOR_SECRET",
+			"HTTP_TRUST_PROXY", "HTTP_TRUSTED_PROXIES", "HTTP_PROXY_HEADER",
 		} {
 			t.Setenv(k, "")
 		}
@@ -206,9 +363,17 @@ func TestLoad(t *testing.T) {
 		if cfg.Auth.AccessTokenTTL != 15*time.Minute || cfg.Auth.RefreshTokenTTL != 7*24*time.Hour {
 			t.Fatalf("unexpected Auth TTL defaults: %+v", cfg.Auth)
 		}
+		if cfg.Click.Enabled || cfg.Click.BufferSize != 10000 || cfg.Click.BatchSize != 200 ||
+			cfg.Click.FlushInterval != time.Second || cfg.Click.TaskMaxRetry != 5 ||
+			cfg.Click.TaskTimeout != 30*time.Second || string(cfg.Click.VisitorSecret) != defaultClickVisitorSecret {
+			t.Fatalf("unexpected Click defaults: %+v", cfg.Click)
+		}
+		if cfg.HTTPProxy.TrustProxy || len(cfg.HTTPProxy.TrustedProxies) != 0 || cfg.HTTPProxy.ProxyHeader != "X-Forwarded-For" {
+			t.Fatalf("unexpected HTTPProxy defaults: %+v", cfg.HTTPProxy)
+		}
 	})
 
-	t.Run("overrides env vars and falls back on invalid int/bool", func(t *testing.T) {
+	t.Run("overrides env vars and falls back on invalid int/bool/duration", func(t *testing.T) {
 		t.Setenv("APP_ENV", "production")
 		t.Setenv("APP_PORT", "9090")
 		t.Setenv("APP_BASE_URL", "https://go.short.ly///")
@@ -219,6 +384,16 @@ func TestLoad(t *testing.T) {
 		t.Setenv("REDIS_TLS_ENABLED", "true")
 		t.Setenv("AUTH_ACCESS_TOKEN_TTL", "30")
 		t.Setenv("AUTH_REFRESH_TOKEN_TTL", "1440")
+		t.Setenv("CLICK_TRACKING_ENABLED", "true")
+		t.Setenv("CLICK_BUFFER_SIZE", "5000")
+		t.Setenv("CLICK_BATCH_SIZE", "100")
+		t.Setenv("CLICK_FLUSH_INTERVAL", "250ms")
+		t.Setenv("CLICK_TASK_MAX_RETRY", "3")
+		t.Setenv("CLICK_TASK_TIMEOUT", "not-a-duration")
+		t.Setenv("CLICK_VISITOR_SECRET", strings.Repeat("z", 32))
+		t.Setenv("HTTP_TRUST_PROXY", "true")
+		t.Setenv("HTTP_TRUSTED_PROXIES", " 10.0.0.0/8 , , 172.16.0.0/12 ")
+		t.Setenv("HTTP_PROXY_HEADER", "X-Real-IP")
 
 		cfg, err := Load()
 		if err != nil {
@@ -235,6 +410,17 @@ func TestLoad(t *testing.T) {
 		}
 		if cfg.Auth.AccessTokenTTL != 30*time.Minute || cfg.Auth.RefreshTokenTTL != 24*time.Hour {
 			t.Fatalf("unexpected Auth TTL overrides: %+v", cfg.Auth)
+		}
+		if !cfg.Click.Enabled || cfg.Click.BufferSize != 5000 || cfg.Click.BatchSize != 100 ||
+			cfg.Click.FlushInterval != 250*time.Millisecond || cfg.Click.TaskMaxRetry != 3 ||
+			cfg.Click.TaskTimeout != 30*time.Second || string(cfg.Click.VisitorSecret) != strings.Repeat("z", 32) {
+			t.Fatalf("unexpected Click overrides: %+v", cfg.Click)
+		}
+		if !cfg.HTTPProxy.TrustProxy || cfg.HTTPProxy.ProxyHeader != "X-Real-IP" ||
+			len(cfg.HTTPProxy.TrustedProxies) != 2 ||
+			cfg.HTTPProxy.TrustedProxies[0] != "10.0.0.0/8" ||
+			cfg.HTTPProxy.TrustedProxies[1] != "172.16.0.0/12" {
+			t.Fatalf("unexpected HTTPProxy overrides: %+v", cfg.HTTPProxy)
 		}
 	})
 

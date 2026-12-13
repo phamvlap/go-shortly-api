@@ -70,12 +70,11 @@ func (noopURLCache) SetNotFound(context.Context, string, time.Duration) error   
 func (noopURLCache) Delete(context.Context, string) error                             { return nil }
 
 type captureClickTracker struct {
-	events []ports.ClickEvent
+	events []ports.RawClick
 }
 
-func (c *captureClickTracker) Track(ev ports.ClickEvent) error {
+func (c *captureClickTracker) Track(ev ports.RawClick) {
 	c.events = append(c.events, ev)
-	return nil
 }
 
 func TestURLHandler_ResolveURL(t *testing.T) {

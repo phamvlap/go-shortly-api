@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"golang.org/x/sync/singleflight"
@@ -112,20 +113,23 @@ func (uc *ResolveURLUseCase) handleResolvedURL(ctx context.Context, entity *url.
 		return "", url.ErrURLNotFound
 	}
 
-	// Track the click asynchronously
+	// Track the click asynchronously (non-blocking, never errors)
 	if uc.clickTracker != nil {
-		if err := uc.clickTracker.Track(
-			ports.ClickEvent{
-				UrlID:     entity.ID,
-				ShortCode: input.ShortCode,
-				IPAddress: input.IpAddress,
-				UserAgent: input.UserAgent,
-				Referer:   input.Referer,
-				Timestamp: now,
-			},
-		); err != nil {
-			slog.WarnContext(ctx, "failed to track URL click", "url_id", entity.ID, "short_code", input.ShortCode, "error", err)
+		eventID, err := uuid.NewV7()
+		if err != nil {
+			eventID = uuid.New()
 		}
+		uc.clickTracker.Track(
+			ports.RawClick{
+				EventID:    eventID,
+				URLID:      entity.ID,
+				ShortCode:  input.ShortCode,
+				IPAddress:  input.IpAddress,
+				UserAgent:  input.UserAgent,
+				Referer:    input.Referer,
+				OccurredAt: now,
+			},
+		)
 	}
 
 	return entity.OriginalURL, nil

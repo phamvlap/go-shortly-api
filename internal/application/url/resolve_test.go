@@ -63,16 +63,13 @@ func (s *spyURLCache) Delete(context.Context, string) error { return nil }
 
 type spyClickTracker struct {
 	mu     sync.Mutex
-	events []ports.ClickEvent
-	err    error
+	events []ports.RawClick
 }
 
-func (s *spyClickTracker) Track(event ports.ClickEvent) error {
+func (s *spyClickTracker) Track(event ports.RawClick) {
 	s.mu.Lock()
 	s.events = append(s.events, event)
-	err := s.err
 	s.mu.Unlock()
-	return err
 }
 
 func TestResolveURLUseCase_Execute_RejectsInvalidShortCodes(t *testing.T) {
@@ -131,7 +128,7 @@ func TestResolveURLUseCase_Execute_Hardening(t *testing.T) {
 			getErr: errors.New("redis read timeout"),
 			setErr: errors.New("redis write timeout"),
 		}
-		tracker := &spyClickTracker{err: errors.New("queue full")}
+		tracker := &spyClickTracker{}
 		uc := NewResolveURLUseCase(repo, cache, tracker)
 
 		got, err := uc.Execute(context.Background(), ResolveURLInput{
@@ -141,13 +138,13 @@ func TestResolveURLUseCase_Execute_Hardening(t *testing.T) {
 			Referer:   "https://ref.example.com",
 		})
 		if err != nil {
-			t.Fatalf("expected redirect to succeed despite cache/tracker errors, got %v", err)
+			t.Fatalf("expected redirect to succeed despite cache errors, got %v", err)
 		}
 		if got != "https://example.com/ok" {
 			t.Fatalf("expected https://example.com/ok, got %q", got)
 		}
-		if len(tracker.events) != 1 || tracker.events[0].UrlID != urlID {
-			t.Fatalf("expected ClickEvent with UrlID %s, got %+v", urlID, tracker.events)
+		if len(tracker.events) != 1 || tracker.events[0].URLID != urlID || tracker.events[0].EventID == uuid.Nil {
+			t.Fatalf("expected RawClick with URLID %s and non-nil EventID, got %+v", urlID, tracker.events)
 		}
 	})
 
@@ -329,7 +326,7 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 			t.Fatalf("expected 1 click event, got %d", len(tracker.events))
 		}
 		ev := tracker.events[0]
-		if ev.UrlID != urlID || ev.IPAddress != "203.0.113.5" || ev.UserAgent != "Mozilla/5.0" || ev.Referer != "https://ref.example.org" || ev.Timestamp.IsZero() {
+		if ev.EventID == uuid.Nil || ev.URLID != urlID || ev.IPAddress != "203.0.113.5" || ev.UserAgent != "Mozilla/5.0" || ev.Referer != "https://ref.example.org" || ev.OccurredAt.IsZero() {
 			t.Fatalf("unexpected click event: %+v", ev)
 		}
 	})

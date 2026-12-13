@@ -6,15 +6,16 @@ import (
 	"github.com/google/uuid"
 )
 
-type ClickEvent struct {
-	UrlID     uuid.UUID
-	ShortCode string
-	IPAddress string
-	UserAgent string
-	Referer   string
-	Timestamp time.Time
+type RawClick struct {
+	EventID    uuid.UUID
+	URLID      uuid.UUID
+	ShortCode  string
+	IPAddress  string
+	UserAgent  string
+	Referer    string
+	OccurredAt time.Time
 }
 
 type ClickTracker interface {
-	Track(event ClickEvent) error
+	Track(event RawClick) // never blocks, never errors
 }

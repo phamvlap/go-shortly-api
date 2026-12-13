@@ -117,6 +117,53 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 		}
 	})
 
+	t.Run("skips click tracking on HEAD and prefetch requests while still redirecting", func(t *testing.T) {
+		repo := &stubURLRepo{
+			resolveFn: func(_ context.Context, shortCode string) (*domainurl.URL, error) {
+				return &domainurl.URL{
+					ID:          uuid.New(),
+					ShortCode:   shortCode,
+					OriginalURL: "https://example.com/target",
+					Status:      domainurl.StatusActive,
+				}, nil
+			},
+		}
+		tracker := &captureClickTracker{}
+		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, tracker))
+		app := fiber.New()
+		app.Get("/:code", h.ResolveURL)
+
+		cases := []struct {
+			name   string
+			method string
+			header string
+			val    string
+		}{
+			{name: "HEAD request", method: http.MethodHead},
+			{name: "Purpose prefetch", method: http.MethodGet, header: "Purpose", val: "prefetch"},
+			{name: "Sec-Purpose prefetch", method: http.MethodGet, header: "Sec-Purpose", val: "prefetch;prerender"},
+		}
+
+		for _, tc := range cases {
+			req := httptest.NewRequest(tc.method, "/abc1234", nil)
+			if tc.header != "" {
+				req.Header.Set(tc.header, tc.val)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("%s: app.Test failed: %v", tc.name, err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusFound {
+				t.Fatalf("%s: expected 302, got %d", tc.name, resp.StatusCode)
+			}
+		}
+
+		if len(tracker.events) != 0 {
+			t.Fatalf("expected 0 click events for HEAD/prefetch requests, got %d", len(tracker.events))
+		}
+	})
+
 	t.Run("returns 404 plain text when URL is not found", func(t *testing.T) {
 		repo := &stubURLRepo{resolveFn: func(context.Context, string) (*domainurl.URL, error) { return nil, domainurl.ErrURLNotFound }}
 		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))

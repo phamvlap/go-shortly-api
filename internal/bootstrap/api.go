@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/phamvlap/shortly-api/internal/application/auth"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/profile"
 	"github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/config"
@@ -65,6 +66,7 @@ type serviceDeps struct {
 	opaqueTokenGenerator *infraauth.OpaqueTokenGenerator
 	taskProducer         *queue.Producer
 	urlCache             *infraredis.MultiTierURLCache
+	clickTracker         *queue.ClickTracker
 }
 
 // NewAPI wires infrastructure, repositories, services, and HTTP handlers into a Fiber app.
@@ -88,6 +90,13 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 		return nil, nil, err
 	}
 	cleanup = func() {
+		if services.clickTracker != nil {
+			flushCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			if err := services.clickTracker.Close(flushCtx); err != nil {
+				log.Printf("close click tracker: %v", err)
+			}
+			cancel()
+		}
 		services.urlCache.Close()
 		infra.close()
 	}
@@ -103,6 +112,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 	app := http.NewServer(
 		cfg.App,
 		cfg.Swagger,
+		cfg.HTTPProxy,
 		healthHandler,
 		authHandler,
 		profileHandler,
@@ -182,6 +192,22 @@ func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
 		return nil, fmt.Errorf("init url cache: %w", err)
 	}
 
+	var clickTracker *queue.ClickTracker
+	if cfg.Click.Enabled {
+		clickTracker = queue.NewClickTracker(
+			infra.asynqClient,
+			queue.ClickTrackerConfig{
+				BufferSize:    cfg.Click.BufferSize,
+				BatchSize:     cfg.Click.BatchSize,
+				FlushInterval: cfg.Click.FlushInterval,
+				TaskMaxRetry:  cfg.Click.TaskMaxRetry,
+				TaskTimeout:   cfg.Click.TaskTimeout,
+				VisitorSecret: cfg.Click.VisitorSecret,
+			},
+			nil,
+		)
+	}
+
 	return &serviceDeps{
 		passwordHasher: infraauth.NewBcryptHasher(),
 		jwtAuth: infraauth.NewJWTAuth(
@@ -193,6 +219,7 @@ func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
 		opaqueTokenGenerator: infraauth.NewOpaqueTokenGenerator(),
 		taskProducer:         queue.NewProducer(infra.asynqClient),
 		urlCache:             urlCache,
+		clickTracker:         clickTracker,
 	}, nil
 }
 
@@ -271,12 +298,17 @@ func buildProfileHandler(repos *repoDeps) *handler.ProfileHandler {
 }
 
 func buildURLHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps) *handler.URLHandler {
+	var clickTracker ports.ClickTracker
+	if services.clickTracker != nil {
+		clickTracker = services.clickTracker
+	}
+
 	return handler.NewURLHandler(
 		cfg.App.BaseURL,
 		url.NewCreateURLUseCase(repos.url, cfg.App.BaseHost()),
 		url.NewListURLsUseCase(repos.url),
 		url.NewGetURLDetailsUseCase(repos.url),
 		url.NewDeleteURLUseCase(repos.url, services.urlCache),
-		url.NewResolveURLUseCase(repos.url, services.urlCache, nil),
+		url.NewResolveURLUseCase(repos.url, services.urlCache, clickTracker),
 	)
 }

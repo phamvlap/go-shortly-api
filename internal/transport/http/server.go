@@ -14,17 +14,25 @@ import (
 func NewServer(
 	appCfg config.AppConfig,
 	swaggerCfg config.SwaggerConfig,
+	proxyCfg config.HTTPProxyConfig,
 	healthHandler *handler.HealthHandler,
 	authHandler *handler.AuthHandler,
 	profileHandler *handler.ProfileHandler,
 	urlHandler *handler.URLHandler,
 	authMiddleware *middleware.AuthMiddleware,
 ) *fiber.App {
-	app := fiber.New(
-		fiber.Config{
-			ErrorHandler: middleware.ErrorHandler,
-		},
-	)
+	fiberCfg := fiber.Config{
+		ErrorHandler: middleware.ErrorHandler,
+	}
+	if proxyCfg.TrustProxy {
+		fiberCfg.TrustProxy = true
+		fiberCfg.ProxyHeader = proxyCfg.ProxyHeader
+		fiberCfg.TrustProxyConfig = fiber.TrustProxyConfig{
+			Proxies: proxyCfg.TrustedProxies,
+		}
+	}
+
+	app := fiber.New(fiberCfg)
 
 	app.Use(recover.New())
 	app.Use(logger.New())

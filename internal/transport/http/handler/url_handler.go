@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/utils/v2"
 	"github.com/google/uuid"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
@@ -219,10 +220,11 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 	}
 
 	originalURL, err := h.resolveURLUseCase.Execute(c.Context(), appurl.ResolveURLInput{
-		ShortCode: shortCode,
-		IpAddress: c.IP(),
-		UserAgent: string(c.Request().Header.UserAgent()),
-		Referer:   string(c.Request().Header.Referer()),
+		ShortCode:    shortCode,
+		IpAddress:    utils.CopyString(c.IP()),
+		UserAgent:    string(c.Request().Header.UserAgent()),
+		Referer:      string(c.Request().Header.Referer()),
+		SkipTracking: shouldSkipClickTracking(c),
 	})
 
 	if err != nil {
@@ -245,4 +247,17 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 	c.Set("Cache-Control", "no-store")
 
 	return c.Redirect().Status(fiber.StatusFound).To(originalURL)
+}
+
+func shouldSkipClickTracking(c fiber.Ctx) bool {
+	if c.Method() == fiber.MethodHead {
+		return true
+	}
+	if strings.Contains(strings.ToLower(c.Get("Purpose")), "prefetch") {
+		return true
+	}
+	if strings.Contains(strings.ToLower(c.Get("Sec-Purpose")), "prefetch") {
+		return true
+	}
+	return false
 }

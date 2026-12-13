@@ -1,13 +1,19 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/phamvlap/shortly-api/internal/bootstrap"
 	"github.com/phamvlap/shortly-api/internal/config"
 
 	_ "ariga.io/atlas-provider-gorm/gormschema" // Import the GORM Atlas provider
 )
+
+const apiShutdownTimeout = 15 * time.Second
 
 //	@title			Shortly API
 //	@version		1.0
@@ -36,15 +42,25 @@ func run() error {
 	if err != nil {
 		return err
 	}
-
 	defer cleanup()
 
-	err = app.Listen(":" + cfg.App.Port)
-	if err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	listenErrCh := make(chan error, 1)
+	go func() {
+		listenErrCh <- app.Listen(":" + cfg.App.Port)
+	}()
+
+	select {
+	case err := <-listenErrCh:
 		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), apiShutdownTimeout)
+		defer cancel()
+		if err := app.ShutdownWithContext(shutdownCtx); err != nil {
+			return err
+		}
+		return <-listenErrCh
 	}
-
-	log.Printf("Server is running on port %s", cfg.App.Port)
-
-	return nil
 }

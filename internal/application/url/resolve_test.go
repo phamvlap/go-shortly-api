@@ -331,6 +331,27 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 		}
 	})
 
+	t.Run("SkipTracking resolves URL without emitting click event", func(t *testing.T) {
+		entity := &domainurl.URL{
+			ID:          uuid.New(),
+			ShortCode:   "skip123",
+			OriginalURL: "https://example.com/skip",
+			Status:      domainurl.StatusActive,
+		}
+		tracker := &spyClickTracker{}
+		cache := &spyURLCache{getResult: ports.CacheHit, getEntity: entity}
+		got, err := NewResolveURLUseCase(&stubURLRepository{}, cache, tracker).Execute(context.Background(), ResolveURLInput{
+			ShortCode:    "skip123",
+			SkipTracking: true,
+		})
+		if err != nil || got != "https://example.com/skip" {
+			t.Fatalf("got (%q, %v), want resolved URL", got, err)
+		}
+		if len(tracker.events) != 0 {
+			t.Fatalf("expected 0 click events when SkipTracking=true, got %d", len(tracker.events))
+		}
+	})
+
 	t.Run("cache hit with expired or disabled URL returns ErrURLNotFound without tracking", func(t *testing.T) {
 		past := time.Now().UTC().Add(-time.Minute)
 		for _, entity := range []*domainurl.URL{

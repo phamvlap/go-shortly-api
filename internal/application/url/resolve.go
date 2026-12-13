@@ -20,10 +20,11 @@ const (
 )
 
 type ResolveURLInput struct {
-	ShortCode string
-	IpAddress string
-	UserAgent string
-	Referer   string
+	ShortCode    string
+	IpAddress    string
+	UserAgent    string
+	Referer      string
+	SkipTracking bool
 }
 
 type ResolveURLUseCase struct {
@@ -114,7 +115,7 @@ func (uc *ResolveURLUseCase) handleResolvedURL(ctx context.Context, entity *url.
 	}
 
 	// Track the click asynchronously (non-blocking, never errors)
-	if uc.clickTracker != nil {
+	if uc.clickTracker != nil && !input.SkipTracking {
 		eventID, err := uuid.NewV7()
 		if err != nil {
 			eventID = uuid.New()

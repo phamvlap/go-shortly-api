@@ -1,53 +1,34 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os/signal"
+	"syscall"
 
-	"github.com/hibiken/asynq"
+	"github.com/phamvlap/shortly-api/internal/bootstrap"
 	"github.com/phamvlap/shortly-api/internal/config"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/mailer"
-	"github.com/phamvlap/shortly-api/internal/infrastructure/queue"
-	"github.com/phamvlap/shortly-api/internal/transport/worker"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	server := asynq.NewServer(
-		queue.NewRedisClientOpt(
-			cfg.Redis.GetAddress(),
-			cfg.Redis.Username,
-			cfg.Redis.Password,
-			cfg.Redis.DB,
-			cfg.Redis.TLSEnabled,
-		),
-		asynq.Config{
-			Concurrency: 10,
-			Queues: map[string]int{
-				queue.QueueCritical: 6,
-				queue.QueueDefault:  3,
-				queue.QueueLow:      1,
-			},
-		},
-	)
-
-	mux := asynq.NewServeMux()
-
-	emailService, err := mailer.NewResendMailer(
-		cfg.Resend.APIKey,
-		cfg.Resend.FromEmail,
-	)
+	w, err := bootstrap.NewWorker(cfg)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
-	emailHandler := worker.NewEmailHandler(emailService)
 
-	mux.HandleFunc(queue.TypeSendRegisterVerificationEmail, emailHandler.HandleSendRegisterVerificationEmailTask)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
-	if err := server.Run(mux); err != nil {
-		log.Fatal(err)
-	}
+	return w.Run(ctx)
 }

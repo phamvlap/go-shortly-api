@@ -8,4 +8,6 @@ const (
 
 	// Task types
 	TypeSendRegisterVerificationEmail = "email:send_register_verification"
+	TypeClickBatch                    = "click:batch"
+	TypePartitionEnsure               = "click:partition_ensure"
 )

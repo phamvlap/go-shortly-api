@@ -15,16 +15,16 @@ type CreateURLResponse struct {
 	ExpiresAt   *time.Time `json:"expires_at"`
 }
 
-func ToCreateURLResponse(url *url.URL, shortURL string) *CreateURLResponse {
-	if url == nil {
+func ToCreateURLResponse(entity *url.URL, shortURL string) *CreateURLResponse {
+	if entity == nil {
 		return nil
 	}
 
 	return &CreateURLResponse{
-		ID:          url.ID,
-		ShortCode:   url.ShortCode,
+		ID:          entity.ID,
+		ShortCode:   entity.ShortCode,
 		ShortURL:    shortURL,
-		OriginalURL: url.OriginalURL,
-		ExpiresAt:   url.ExpiresAt,
+		OriginalURL: entity.OriginalURL,
+		ExpiresAt:   entity.ExpiresAt,
 	}
 }

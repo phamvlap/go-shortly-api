@@ -24,19 +24,19 @@ func ToRefreshTokenModel(entity *refresh_token.RefreshToken) *model.RefreshToken
 	}
 }
 
-func ToRefreshTokenEntity(model *model.RefreshTokenModel) *refresh_token.RefreshToken {
-	if model == nil {
+func ToRefreshTokenEntity(m *model.RefreshTokenModel) *refresh_token.RefreshToken {
+	if m == nil {
 		return nil
 	}
 
 	return &refresh_token.RefreshToken{
-		ID:        model.ID,
-		UserID:    model.UserID,
-		FamilyID:  model.FamilyID,
-		TokenHash: model.TokenHash,
-		ExpiresAt: model.ExpiresAt,
-		RevokedAt: model.RevokedAt,
-		CreatedAt: model.CreatedAt,
-		UpdatedAt: model.UpdatedAt,
+		ID:        m.ID,
+		UserID:    m.UserID,
+		FamilyID:  m.FamilyID,
+		TokenHash: m.TokenHash,
+		ExpiresAt: m.ExpiresAt,
+		RevokedAt: m.RevokedAt,
+		CreatedAt: m.CreatedAt,
+		UpdatedAt: m.UpdatedAt,
 	}
 }

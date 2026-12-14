@@ -16,17 +16,17 @@ type GetURLDetailsResponse struct {
 	ExpiresAt   *time.Time `json:"expires_at"`
 }
 
-func ToGetURLDetailsResponse(url *url.URL, shortURL string) *GetURLDetailsResponse {
-	if url == nil {
+func ToGetURLDetailsResponse(entity *url.URL, shortURL string) *GetURLDetailsResponse {
+	if entity == nil {
 		return nil
 	}
 
 	return &GetURLDetailsResponse{
-		ID:          url.ID,
-		ShortCode:   url.ShortCode,
+		ID:          entity.ID,
+		ShortCode:   entity.ShortCode,
 		ShortURL:    shortURL,
-		OriginalURL: url.OriginalURL,
-		Status:      string(url.Status),
-		ExpiresAt:   url.ExpiresAt,
+		OriginalURL: entity.OriginalURL,
+		Status:      string(entity.Status),
+		ExpiresAt:   entity.ExpiresAt,
 	}
 }

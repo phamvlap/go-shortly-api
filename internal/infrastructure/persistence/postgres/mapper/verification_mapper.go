@@ -24,19 +24,19 @@ func ToVerificationCodeModel(entity *verification_code.VerificationCode) *model.
 	}
 }
 
-func ToVerificationCodeEntity(model *model.VerificationCodeModel) *verification_code.VerificationCode {
-	if model == nil {
+func ToVerificationCodeEntity(m *model.VerificationCodeModel) *verification_code.VerificationCode {
+	if m == nil {
 		return nil
 	}
 
 	return &verification_code.VerificationCode{
-		ID:        model.ID,
-		CodeHash:  model.CodeHash,
-		Purpose:   model.Purpose,
-		ExpiresAt: model.ExpiresAt,
-		UsedAt:    model.UsedAt,
-		UserID:    model.UserID,
-		CreatedAt: model.CreatedAt,
-		UpdatedAt: model.UpdatedAt,
+		ID:        m.ID,
+		CodeHash:  m.CodeHash,
+		Purpose:   m.Purpose,
+		ExpiresAt: m.ExpiresAt,
+		UsedAt:    m.UsedAt,
+		UserID:    m.UserID,
+		CreatedAt: m.CreatedAt,
+		UpdatedAt: m.UpdatedAt,
 	}
 }

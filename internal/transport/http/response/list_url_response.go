@@ -23,17 +23,17 @@ type PaginatedListURLResponse struct {
 	Links pagination.PageNumberLinks `json:"links"`
 }
 
-func ToListURLResponse(url *url.URL, shortURL string) *ListURLResponse {
-	if url == nil {
+func ToListURLResponse(entity *url.URL, shortURL string) *ListURLResponse {
+	if entity == nil {
 		return nil
 	}
 
 	return &ListURLResponse{
-		ID:          url.ID,
-		ShortCode:   url.ShortCode,
+		ID:          entity.ID,
+		ShortCode:   entity.ShortCode,
 		ShortURL:    shortURL,
-		OriginalURL: url.OriginalURL,
-		Status:      string(url.Status),
-		ExpiresAt:   url.ExpiresAt,
+		OriginalURL: entity.OriginalURL,
+		Status:      string(entity.Status),
+		ExpiresAt:   entity.ExpiresAt,
 	}
 }

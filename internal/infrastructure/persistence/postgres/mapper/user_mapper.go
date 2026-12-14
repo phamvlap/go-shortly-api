@@ -26,21 +26,21 @@ func ToUserModel(entity *user.User) *model.UserModel {
 	}
 }
 
-func ToUserEntity(model *model.UserModel) *user.User {
-	if model == nil {
+func ToUserEntity(m *model.UserModel) *user.User {
+	if m == nil {
 		return nil
 	}
 
 	return &user.User{
-		ID:              model.ID,
-		Email:           model.Email,
-		Username:        model.Username,
-		Password:        model.Password,
-		IsSuperUser:     model.IsSuperUser,
-		EmailVerifiedAt: model.EmailVerifiedAt,
-		Status:          model.Status,
-		SuspendedAt:     model.SuspendedAt,
-		CreatedAt:       model.CreatedAt,
-		UpdatedAt:       model.UpdatedAt,
+		ID:              m.ID,
+		Email:           m.Email,
+		Username:        m.Username,
+		Password:        m.Password,
+		IsSuperUser:     m.IsSuperUser,
+		EmailVerifiedAt: m.EmailVerifiedAt,
+		Status:          m.Status,
+		SuspendedAt:     m.SuspendedAt,
+		CreatedAt:       m.CreatedAt,
+		UpdatedAt:       m.UpdatedAt,
 	}
 }

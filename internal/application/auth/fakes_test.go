@@ -135,8 +135,8 @@ type fakePasswordHasher struct {
 	hashErr        error
 	compareErr     error
 	compareCalled  int
-	lastCompareHsh string
-	lastComparePwd string
+	lastCompareHash     string
+	lastComparePassword string
 }
 
 func (h *fakePasswordHasher) Hash(password string) (string, error) {
@@ -148,8 +148,8 @@ func (h *fakePasswordHasher) Hash(password string) (string, error) {
 
 func (h *fakePasswordHasher) Compare(hashedPassword, password string) error {
 	h.compareCalled++
-	h.lastCompareHsh = hashedPassword
-	h.lastComparePwd = password
+	h.lastCompareHash = hashedPassword
+	h.lastComparePassword = password
 	return h.compareErr
 }
 

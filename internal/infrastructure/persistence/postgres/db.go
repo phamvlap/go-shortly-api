@@ -7,12 +7,12 @@ import (
 	"gorm.io/gorm"
 )
 
-func constructPostgresDSN(host string, port string, user string, password string, dbname string, sslmode string) string {
-	return "host=" + host + " port=" + port + " user=" + user + " password=" + password + " dbname=" + dbname + " sslmode=" + sslmode + " search_path=public"
+func constructPostgresDSN(host string, port string, user string, password string, dbName string, sslMode string) string {
+	return "host=" + host + " port=" + port + " user=" + user + " password=" + password + " dbname=" + dbName + " sslmode=" + sslMode + " search_path=public"
 }
 
-func NewConnection(host string, port string, user string, password string, dbname string, sslmode string) (*gorm.DB, error) {
-	dsn := constructPostgresDSN(host, port, user, password, dbname, sslmode)
+func NewConnection(host string, port string, user string, password string, dbName string, sslMode string) (*gorm.DB, error) {
+	dsn := constructPostgresDSN(host, port, user, password, dbName, sslMode)
 
 	db, err := gorm.Open(
 		postgres.Open(dsn),

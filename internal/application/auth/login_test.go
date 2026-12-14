@@ -73,8 +73,8 @@ func TestLoginUseCase_Execute(t *testing.T) {
 		if !ok || appErr.Kind != apperrors.KindUnauthorized || appErr.Code != "invalid_credentials" {
 			t.Fatalf("expected invalid_credentials unauthorized error, got %v", err)
 		}
-		if hasher.compareCalled != 1 || hasher.lastCompareHsh == "" {
-			t.Fatalf("expected dummy hash compare to be executed, got calls=%d hash=%q", hasher.compareCalled, hasher.lastCompareHsh)
+		if hasher.compareCalled != 1 || hasher.lastCompareHash == "" {
+			t.Fatalf("expected dummy hash compare to be executed, got calls=%d hash=%q", hasher.compareCalled, hasher.lastCompareHash)
 		}
 	})
 

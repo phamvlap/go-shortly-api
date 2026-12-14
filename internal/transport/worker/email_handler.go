@@ -10,12 +10,12 @@ import (
 )
 
 type EmailHandler struct {
-	Mailer mailer.Mailer
+	mailer mailer.Mailer
 }
 
-func NewEmailHandler(mailer mailer.Mailer) *EmailHandler {
+func NewEmailHandler(m mailer.Mailer) *EmailHandler {
 	return &EmailHandler{
-		Mailer: mailer,
+		mailer: m,
 	}
 }
 
@@ -26,5 +26,5 @@ func (h *EmailHandler) HandleSendRegisterVerificationEmailTask(ctx context.Conte
 		return err
 	}
 
-	return h.Mailer.SendRegistrationVerificationEmail(ctx, payload.Email, payload.Token)
+	return h.mailer.SendRegistrationVerificationEmail(ctx, payload.Email, payload.Token)
 }

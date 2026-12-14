@@ -24,19 +24,19 @@ func ToURLModel(entity *url.URL) *model.URLModel {
 	}
 }
 
-func ToURLEntity(model *model.URLModel) *url.URL {
-	if model == nil {
+func ToURLEntity(m *model.URLModel) *url.URL {
+	if m == nil {
 		return nil
 	}
 
 	return &url.URL{
-		ID:          model.ID,
-		UserID:      model.UserID,
-		ShortCode:   model.ShortCode,
-		OriginalURL: model.OriginalURL,
-		Status:      model.Status,
-		ExpiresAt:   model.ExpiresAt,
-		CreatedAt:   model.CreatedAt,
-		UpdatedAt:   model.UpdatedAt,
+		ID:          m.ID,
+		UserID:      m.UserID,
+		ShortCode:   m.ShortCode,
+		OriginalURL: m.OriginalURL,
+		Status:      m.Status,
+		ExpiresAt:   m.ExpiresAt,
+		CreatedAt:   m.CreatedAt,
+		UpdatedAt:   m.UpdatedAt,
 	}
 }

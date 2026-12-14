@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 type fakeTxManager struct {
@@ -92,7 +92,7 @@ func (r *fakeUserRepo) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time
 }
 
 type fakeVerificationCodeRepo struct {
-	saved            *verification_code.VerificationCode
+	saved            *verificationcode.VerificationCode
 	saveErr          error
 	findLatestErr    error
 	markAsUsedErr    error
@@ -102,7 +102,7 @@ type fakeVerificationCodeRepo struct {
 	findLatestCalled bool
 }
 
-func (r *fakeVerificationCodeRepo) Save(_ context.Context, entity *verification_code.VerificationCode) error {
+func (r *fakeVerificationCodeRepo) Save(_ context.Context, entity *verificationcode.VerificationCode) error {
 	if r.saveErr != nil {
 		return r.saveErr
 	}
@@ -110,13 +110,13 @@ func (r *fakeVerificationCodeRepo) Save(_ context.Context, entity *verification_
 	return nil
 }
 
-func (r *fakeVerificationCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, verification_code.Purpose) (*verification_code.VerificationCode, error) {
+func (r *fakeVerificationCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
 	r.findLatestCalled = true
 	if r.findLatestErr != nil {
 		return nil, r.findLatestErr
 	}
 	if r.saved == nil {
-		return nil, verification_code.ErrNotFound
+		return nil, verificationcode.ErrNotFound
 	}
 	return r.saved, nil
 }
@@ -126,7 +126,7 @@ func (r *fakeVerificationCodeRepo) MarkAsUsed(context.Context, uuid.UUID, time.T
 	return r.markAsUsedErr
 }
 
-func (r *fakeVerificationCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID, verification_code.Purpose) error {
+func (r *fakeVerificationCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID, verificationcode.Purpose) error {
 	r.invalidated = true
 	return r.invalidateErr
 }
@@ -221,8 +221,8 @@ func (g *fakeOpaqueTokenGenerator) Hash(raw string) []byte {
 }
 
 type fakeRefreshTokenRepo struct {
-	token             *refresh_token.RefreshToken
-	created           *refresh_token.RefreshToken
+	token             *refreshtoken.RefreshToken
+	created           *refreshtoken.RefreshToken
 	findErr           error
 	createErr         error
 	revokeErr         error
@@ -233,7 +233,7 @@ type fakeRefreshTokenRepo struct {
 	revokedFamilyCall bool
 }
 
-func (r *fakeRefreshTokenRepo) Create(_ context.Context, entity *refresh_token.RefreshToken) error {
+func (r *fakeRefreshTokenRepo) Create(_ context.Context, entity *refreshtoken.RefreshToken) error {
 	if r.createErr != nil {
 		return r.createErr
 	}
@@ -241,12 +241,12 @@ func (r *fakeRefreshTokenRepo) Create(_ context.Context, entity *refresh_token.R
 	return nil
 }
 
-func (r *fakeRefreshTokenRepo) FindByTokenHashForUpdate(context.Context, []byte) (*refresh_token.RefreshToken, error) {
+func (r *fakeRefreshTokenRepo) FindByTokenHashForUpdate(context.Context, []byte) (*refreshtoken.RefreshToken, error) {
 	if r.findErr != nil {
 		return nil, r.findErr
 	}
 	if r.token == nil {
-		return nil, refresh_token.ErrNotFound
+		return nil, refreshtoken.ErrNotFound
 	}
 	return r.token, nil
 }

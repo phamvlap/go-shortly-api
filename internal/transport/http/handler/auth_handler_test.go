@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/auth"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
 )
@@ -72,21 +72,21 @@ func (r *stubUserRepo) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time
 }
 
 type stubCodeRepo struct {
-	code *verification_code.VerificationCode
+	code *verificationcode.VerificationCode
 }
 
-func (r *stubCodeRepo) Save(_ context.Context, c *verification_code.VerificationCode) error {
+func (r *stubCodeRepo) Save(_ context.Context, c *verificationcode.VerificationCode) error {
 	r.code = c
 	return nil
 }
-func (r *stubCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, verification_code.Purpose) (*verification_code.VerificationCode, error) {
+func (r *stubCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
 	if r.code == nil {
-		return nil, verification_code.ErrNotFound
+		return nil, verificationcode.ErrNotFound
 	}
 	return r.code, nil
 }
 func (r *stubCodeRepo) MarkAsUsed(context.Context, uuid.UUID, time.Time) error { return nil }
-func (r *stubCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID, verification_code.Purpose) error {
+func (r *stubCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID, verificationcode.Purpose) error {
 	return nil
 }
 
@@ -115,17 +115,17 @@ func (stubOpaque) Generate() (string, []byte, error) { return "raw-rt", []byte("
 func (stubOpaque) Hash(raw string) []byte            { return []byte("hash:" + raw) }
 
 type stubRTRepo struct {
-	tok     *refresh_token.RefreshToken
+	tok     *refreshtoken.RefreshToken
 	findErr error
 }
 
-func (r *stubRTRepo) Create(context.Context, *refresh_token.RefreshToken) error { return nil }
-func (r *stubRTRepo) FindByTokenHashForUpdate(context.Context, []byte) (*refresh_token.RefreshToken, error) {
+func (r *stubRTRepo) Create(context.Context, *refreshtoken.RefreshToken) error { return nil }
+func (r *stubRTRepo) FindByTokenHashForUpdate(context.Context, []byte) (*refreshtoken.RefreshToken, error) {
 	if r.findErr != nil {
 		return nil, r.findErr
 	}
 	if r.tok == nil {
-		return nil, refresh_token.ErrNotFound
+		return nil, refreshtoken.ErrNotFound
 	}
 	return r.tok, nil
 }
@@ -233,8 +233,8 @@ func TestAuthHandler_AllEndpoints(t *testing.T) {
 	verifiedUser, _ := user.NewUser("verified@example.com", "ver12345", "hash:password123")
 	verifiedUser.EmailVerifiedAt = &now
 	unverifiedUser, _ := user.NewUser("unverified@example.com", "unv12345", "hash:password123")
-	vc, plainCode, _ := verification_code.NewVerificationCode(secret, unverifiedUser.ID, verification_code.PurposeEmailVerification, 15*time.Minute)
-	activeRT := &refresh_token.RefreshToken{ID: uuid.New(), UserID: verifiedUser.ID, FamilyID: uuid.New(), ExpiresAt: now.Add(time.Hour)}
+	vc, plainCode, _ := verificationcode.NewVerificationCode(secret, unverifiedUser.ID, verificationcode.PurposeEmailVerification, 15*time.Minute)
+	activeRT := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: verifiedUser.ID, FamilyID: uuid.New(), ExpiresAt: now.Add(time.Hour)}
 
 	userRepo := &stubUserRepo{
 		users: map[string]*user.User{

@@ -8,7 +8,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 type ResendVerificationInput struct {
@@ -61,10 +61,10 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 			return nil
 		}
 
-		verificationCodeEntity, token, err := verification_code.NewVerificationCode(
+		verificationCodeEntity, token, err := verificationcode.NewVerificationCode(
 			uc.secretKey,
 			userEntity.ID,
-			verification_code.PurposeEmailVerification,
+			verificationcode.PurposeEmailVerification,
 			verificationCodeTTL,
 		)
 		if err != nil {
@@ -74,7 +74,7 @@ func (uc *ResendVerificationUseCase) Execute(ctx context.Context, input ResendVe
 		if err := uc.verificationCodeRepository.InvalidatePreviousActiveCodes(
 			txCtx,
 			userEntity.ID,
-			verification_code.PurposeEmailVerification,
+			verificationcode.PurposeEmailVerification,
 		); err != nil {
 			return err
 		}

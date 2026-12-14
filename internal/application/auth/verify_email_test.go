@@ -8,7 +8,7 @@ import (
 
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 func TestVerifyEmailUseCase_Execute(t *testing.T) {
@@ -16,7 +16,7 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 
 	t.Run("happy path marks code used and user verified", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
-		vc, plain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, 15*time.Minute)
+		vc, plain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, 15*time.Minute)
 
 		tx := &fakeTxManager{}
 		userRepo := &fakeUserRepo{user: u}
@@ -69,7 +69,7 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 				uc := NewVerifyEmailUseCase(&fakeTxManager{}, userRepo, codeRepo, secret)
 
 				err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: "123456"})
-				if !errors.Is(err, verification_code.ErrInvalidCode) {
+				if !errors.Is(err, verificationcode.ErrInvalidCode) {
 					t.Fatalf("expected ErrInvalidCode, got %v", err)
 				}
 				if !userRepo.findForUpdateHit {
@@ -87,14 +87,14 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 		uc := NewVerifyEmailUseCase(&fakeTxManager{}, &fakeUserRepo{user: u}, &fakeVerificationCodeRepo{}, secret)
 
 		err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: "123456"})
-		if !errors.Is(err, verification_code.ErrInvalidCode) {
+		if !errors.Is(err, verificationcode.ErrInvalidCode) {
 			t.Fatalf("expected ErrInvalidCode, got %v", err)
 		}
 	})
 
 	t.Run("wrong token returns ErrInvalidCode even when code is expired", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
-		vc, plain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, -time.Minute)
+		vc, plain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, -time.Minute)
 		wrong := "000000"
 		if plain == wrong {
 			wrong = "111111"
@@ -102,7 +102,7 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 
 		uc := NewVerifyEmailUseCase(&fakeTxManager{}, &fakeUserRepo{user: u}, &fakeVerificationCodeRepo{saved: vc}, secret)
 		err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: wrong})
-		if !errors.Is(err, verification_code.ErrInvalidCode) {
+		if !errors.Is(err, verificationcode.ErrInvalidCode) {
 			t.Fatalf("expected ErrInvalidCode before state check, got %v", err)
 		}
 	})
@@ -110,29 +110,29 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 	t.Run("valid token on used or expired code returns ErrExpiredOrUsed", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
 
-		expiredVC, expiredPlain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, -time.Minute)
+		expiredVC, expiredPlain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, -time.Minute)
 		uc := NewVerifyEmailUseCase(&fakeTxManager{}, &fakeUserRepo{user: u}, &fakeVerificationCodeRepo{saved: expiredVC}, secret)
-		if err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: expiredPlain}); !errors.Is(err, verification_code.ErrExpiredOrUsed) {
+		if err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: expiredPlain}); !errors.Is(err, verificationcode.ErrExpiredOrUsed) {
 			t.Fatalf("expected ErrExpiredOrUsed for expired code, got %v", err)
 		}
 
-		usedVC, usedPlain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, 15*time.Minute)
+		usedVC, usedPlain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, 15*time.Minute)
 		now := time.Now().UTC()
 		usedVC.UsedAt = &now
 		uc = NewVerifyEmailUseCase(&fakeTxManager{}, &fakeUserRepo{user: u}, &fakeVerificationCodeRepo{saved: usedVC}, secret)
-		if err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: usedPlain}); !errors.Is(err, verification_code.ErrExpiredOrUsed) {
+		if err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: usedPlain}); !errors.Is(err, verificationcode.ErrExpiredOrUsed) {
 			t.Fatalf("expected ErrExpiredOrUsed for used code, got %v", err)
 		}
 	})
 
 	t.Run("MarkEmailAsVerified ErrEmailAlreadyVerified maps to ErrInvalidCode", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
-		vc, plain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, 15*time.Minute)
+		vc, plain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, 15*time.Minute)
 		tx := &fakeTxManager{}
 		uc := NewVerifyEmailUseCase(tx, &fakeUserRepo{user: u, markVerifiedErr: user.ErrEmailAlreadyVerified}, &fakeVerificationCodeRepo{saved: vc}, secret)
 
 		err := uc.Execute(context.Background(), VerifyEmailInput{Email: "alice@example.com", Token: plain})
-		if !errors.Is(err, verification_code.ErrInvalidCode) {
+		if !errors.Is(err, verificationcode.ErrInvalidCode) {
 			t.Fatalf("expected ErrInvalidCode, got %v", err)
 		}
 		if tx.rolledBack != 1 {
@@ -142,7 +142,7 @@ func TestVerifyEmailUseCase_Execute(t *testing.T) {
 
 	t.Run("propagates unexpected repository errors and rolls back", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
-		vc, plain, _ := verification_code.NewVerificationCode(secret, u.ID, verification_code.PurposeEmailVerification, 15*time.Minute)
+		vc, plain, _ := verificationcode.NewVerificationCode(secret, u.ID, verificationcode.PurposeEmailVerification, 15*time.Minute)
 		dbErr := errors.New("db error")
 
 		cases := []struct {

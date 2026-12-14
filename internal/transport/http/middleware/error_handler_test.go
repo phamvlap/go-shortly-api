@@ -11,10 +11,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/auth"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
 )
 
@@ -73,20 +73,20 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		wantCode   string
 	}{
 		{name: "user.ErrUserNotFound", err: fmt.Errorf("wrap: %w", user.ErrUserNotFound), wantStatus: 404, wantCode: "not_found"},
-		{name: "refresh_token.ErrNotFound", err: refresh_token.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
-		{name: "verification_code.ErrNotFound", err: verification_code.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
+		{name: "refreshtoken.ErrNotFound", err: refreshtoken.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
+		{name: "verificationcode.ErrNotFound", err: verificationcode.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "url.ErrURLNotFound", err: url.ErrURLNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "user.ErrEmailAlreadyExists", err: user.ErrEmailAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "user.ErrUsernameAlreadyExists", err: user.ErrUsernameAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "url.ErrShortCodeAlreadyExists", err: url.ErrShortCodeAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "url.ErrInvalidOriginalURL", err: url.ErrInvalidOriginalURL, wantStatus: 400, wantCode: "invalid_original_url"},
 		{name: "user.ErrEmailAlreadyVerified", err: user.ErrEmailAlreadyVerified, wantStatus: 400, wantCode: "email_already_verified"},
-		{name: "verification_code.ErrExpiredOrUsed", err: verification_code.ErrExpiredOrUsed, wantStatus: 400, wantCode: "verification_code_expired"},
-		{name: "verification_code.ErrInvalidCode", err: verification_code.ErrInvalidCode, wantStatus: 400, wantCode: "invalid_verification_code"},
+		{name: "verificationcode.ErrExpiredOrUsed", err: verificationcode.ErrExpiredOrUsed, wantStatus: 400, wantCode: "verification_code_expired"},
+		{name: "verificationcode.ErrInvalidCode", err: verificationcode.ErrInvalidCode, wantStatus: 400, wantCode: "invalid_verification_code"},
 		{name: "user.ErrEmailNotVerified", err: user.ErrEmailNotVerified, wantStatus: 403, wantCode: "email_not_verified"},
 		{name: "user.ErrUserSuspended", err: user.ErrUserSuspended, wantStatus: 403, wantCode: "user_suspended"},
 		{name: "auth.ErrInvalidToken", err: auth.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
-		{name: "refresh_token.ErrInvalidToken", err: refresh_token.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
+		{name: "refreshtoken.ErrInvalidToken", err: refreshtoken.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
 		{name: "fiber.Error", err: fiber.NewError(fiber.StatusMethodNotAllowed, "method not allowed"), wantStatus: 405, wantCode: "http_error"},
 		{name: "unhandled generic error", err: errors.New("raw panic info"), wantStatus: 500, wantCode: "internal_server_error"},
 	}

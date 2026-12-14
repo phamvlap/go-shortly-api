@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 	"gorm.io/gorm"
@@ -21,7 +21,7 @@ func NewRefreshTokenRepository(db *gorm.DB) *RefreshTokenRepository {
 	return &RefreshTokenRepository{db: db}
 }
 
-func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refresh_token.RefreshToken) error {
+func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refreshtoken.RefreshToken) error {
 	refreshTokenModel := mapper.ToRefreshTokenModel(entity)
 
 	err := gorm.G[model.RefreshTokenModel](dbFromContext(ctx, r.db)).Create(ctx, refreshTokenModel)
@@ -35,7 +35,7 @@ func (r *RefreshTokenRepository) Create(ctx context.Context, entity *refresh_tok
 	return nil
 }
 
-func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, tokenHash []byte) (*refresh_token.RefreshToken, error) {
+func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, tokenHash []byte) (*refreshtoken.RefreshToken, error) {
 	var refreshTokenModel model.RefreshTokenModel
 
 	err := dbFromContext(ctx, r.db).
@@ -44,7 +44,7 @@ func (r *RefreshTokenRepository) FindByTokenHashForUpdate(ctx context.Context, t
 		First(&refreshTokenModel).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, refresh_token.ErrNotFound
+		return nil, refreshtoken.ErrNotFound
 	}
 
 	if err != nil {
@@ -64,7 +64,7 @@ func (r *RefreshTokenRepository) Revoke(ctx context.Context, id uuid.UUID, revok
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return refresh_token.ErrInvalidToken
+		return refreshtoken.ErrInvalidToken
 	}
 	return nil
 }

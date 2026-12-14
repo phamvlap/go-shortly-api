@@ -7,10 +7,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/auth"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
 )
 
@@ -35,7 +35,7 @@ func mapKindToHTTPStatus(kind apperrors.Kind) int {
 
 func mapDomainError(err error) (int, string, string, bool) {
 	switch {
-	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refresh_token.ErrNotFound), errors.Is(err, verification_code.ErrNotFound), errors.Is(err, url.ErrURLNotFound):
+	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refreshtoken.ErrNotFound), errors.Is(err, verificationcode.ErrNotFound), errors.Is(err, url.ErrURLNotFound):
 		return fiber.StatusNotFound, "not_found", err.Error(), true
 
 	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists), errors.Is(err, url.ErrShortCodeAlreadyExists):
@@ -53,13 +53,13 @@ func mapDomainError(err error) (int, string, string, bool) {
 	case errors.Is(err, user.ErrUserSuspended):
 		return fiber.StatusForbidden, "user_suspended", err.Error(), true
 
-	case errors.Is(err, verification_code.ErrExpiredOrUsed):
+	case errors.Is(err, verificationcode.ErrExpiredOrUsed):
 		return fiber.StatusBadRequest, "verification_code_expired", err.Error(), true
 
-	case errors.Is(err, verification_code.ErrInvalidCode):
+	case errors.Is(err, verificationcode.ErrInvalidCode):
 		return fiber.StatusBadRequest, "invalid_verification_code", err.Error(), true
 
-	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refresh_token.ErrInvalidToken):
+	case errors.Is(err, auth.ErrInvalidToken), errors.Is(err, refreshtoken.ErrInvalidToken):
 		return fiber.StatusUnauthorized, "unauthorized", err.Error(), true
 
 	default:

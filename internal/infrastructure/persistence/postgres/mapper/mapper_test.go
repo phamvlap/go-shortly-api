@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 func TestMappers_NilSafety(t *testing.T) {
@@ -78,7 +78,7 @@ func TestURLMapper_RoundTrip(t *testing.T) {
 func TestRefreshTokenMapper_RoundTrip(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	revokedAt := now.Add(-time.Minute)
-	in := &refresh_token.RefreshToken{
+	in := &refreshtoken.RefreshToken{
 		ID:        uuid.New(),
 		UserID:    uuid.New(),
 		FamilyID:  uuid.New(),
@@ -100,10 +100,10 @@ func TestRefreshTokenMapper_RoundTrip(t *testing.T) {
 func TestVerificationCodeMapper_RoundTrip(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	usedAt := now.Add(-time.Minute)
-	in := &verification_code.VerificationCode{
+	in := &verificationcode.VerificationCode{
 		ID:        uuid.New(),
 		CodeHash:  "deadbeef",
-		Purpose:   verification_code.PurposeEmailVerification,
+		Purpose:   verificationcode.PurposeEmailVerification,
 		ExpiresAt: now.Add(15 * time.Minute),
 		UsedAt:    &usedAt,
 		UserID:    uuid.New(),

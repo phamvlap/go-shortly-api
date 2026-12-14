@@ -1,4 +1,4 @@
-package verification_code
+package verificationcode
 
 import "errors"
 

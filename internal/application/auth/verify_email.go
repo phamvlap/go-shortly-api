@@ -9,7 +9,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 type VerifyEmailInput struct {
@@ -48,35 +48,35 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 		userEntity, err := uc.userRepository.FindByEmailForUpdate(txCtx, input.Email)
 		if err != nil {
 			if errors.Is(err, user.ErrUserNotFound) {
-				return verification_code.ErrInvalidCode
+				return verificationcode.ErrInvalidCode
 			}
 			return err
 		}
 
 		// Return a generic error for non-eligible accounts to avoid leaking account state.
 		if userEntity == nil || userEntity.IsSuspended() || userEntity.IsEmailVerified() {
-			return verification_code.ErrInvalidCode
+			return verificationcode.ErrInvalidCode
 		}
 
 		latestCode, err := uc.verificationCodeRepository.FindLatestByUserIDForUpdate(
 			txCtx,
 			userEntity.ID,
-			verification_code.PurposeEmailVerification,
+			verificationcode.PurposeEmailVerification,
 		)
 		if err != nil {
-			if errors.Is(err, verification_code.ErrNotFound) {
-				return verification_code.ErrInvalidCode
+			if errors.Is(err, verificationcode.ErrNotFound) {
+				return verificationcode.ErrInvalidCode
 			}
 			return err
 		}
 
 		// Verify the token before checking expiration/used state so random guesses cannot probe code state.
 		if !latestCode.Verify(uc.secretKey, input.Token) {
-			return verification_code.ErrInvalidCode
+			return verificationcode.ErrInvalidCode
 		}
 
 		if latestCode.IsUsed() || latestCode.IsExpired() {
-			return verification_code.ErrExpiredOrUsed
+			return verificationcode.ErrExpiredOrUsed
 		}
 
 		now := time.Now().UTC()
@@ -86,7 +86,7 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 
 		if err := uc.userRepository.MarkEmailAsVerified(txCtx, userEntity.ID, now); err != nil {
 			if errors.Is(err, user.ErrEmailAlreadyVerified) {
-				return verification_code.ErrInvalidCode
+				return verificationcode.ErrInvalidCode
 			}
 			return err
 		}

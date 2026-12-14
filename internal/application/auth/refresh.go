@@ -8,7 +8,7 @@ import (
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
 
@@ -63,15 +63,15 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 		deferredErr     error
 		newRaw          string
 		accessToken     *ports.AccessToken
-		newRefreshToken *refresh_token.RefreshToken
+		newRefreshToken *refreshtoken.RefreshToken
 	)
 
 	err := uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		now := time.Now().UTC()
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)
 		if err != nil {
-			if errors.Is(err, refresh_token.ErrNotFound) {
-				return refresh_token.ErrInvalidToken
+			if errors.Is(err, refreshtoken.ErrNotFound) {
+				return refreshtoken.ErrInvalidToken
 			}
 			return err
 		}
@@ -88,18 +88,18 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 				return err
 			}
 			// Commit the family revocation before returning ErrInvalidToken.
-			deferredErr = refresh_token.ErrInvalidToken
+			deferredErr = refreshtoken.ErrInvalidToken
 			return nil
 		}
 
 		if curRefreshToken.IsExpired(now) {
-			return refresh_token.ErrInvalidToken
+			return refreshtoken.ErrInvalidToken
 		}
 
 		userEntity, err := uc.userRepository.FindByID(txCtx, curRefreshToken.UserID)
 		if err != nil {
 			if errors.Is(err, user.ErrUserNotFound) {
-				return refresh_token.ErrInvalidToken
+				return refreshtoken.ErrInvalidToken
 			}
 			return err
 		}
@@ -124,7 +124,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 			return err
 		}
 
-		newRefreshToken, err = refresh_token.NewRefreshToken(
+		newRefreshToken, err = refreshtoken.NewRefreshToken(
 			userEntity.ID,
 			curRefreshToken.FamilyID,
 			newHash,

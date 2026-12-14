@@ -9,7 +9,7 @@ import (
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
 
@@ -106,7 +106,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	}
 
 	// Create a new refresh token entity
-	refreshTokenEntity, err := refresh_token.NewRefreshToken(
+	refreshTokenEntity, err := refreshtoken.NewRefreshToken(
 		userEntity.ID,
 		uuid.New(),
 		hashedRefreshToken,

@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 )
 
@@ -16,7 +16,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 	t.Run("happy path rotates refresh token preserving family and revokes old", func(t *testing.T) {
 		u := mustNewVerifiedUser("alice@example.com")
 		familyID := uuid.New()
-		curToken := &refresh_token.RefreshToken{
+		curToken := &refreshtoken.RefreshToken{
 			ID:        uuid.New(),
 			UserID:    u.ID,
 			FamilyID:  familyID,
@@ -57,7 +57,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 	t.Run("token not found returns ErrInvalidToken", func(t *testing.T) {
 		uc := NewRefreshUseCase(&fakeTxManager{}, &fakeRefreshTokenRepo{}, &fakeUserRepo{}, &fakeJWTAuth{}, &fakeOpaqueTokenGenerator{}, time.Hour)
 		_, err := uc.Execute(context.Background(), RefreshInput{RefreshToken: "unknown"})
-		if !errors.Is(err, refresh_token.ErrInvalidToken) {
+		if !errors.Is(err, refreshtoken.ErrInvalidToken) {
 			t.Fatalf("expected ErrInvalidToken, got %v", err)
 		}
 	})
@@ -65,7 +65,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 	t.Run("reused revoked token revokes family, commits tx, and returns ErrInvalidToken", func(t *testing.T) {
 		now := time.Now().UTC()
 		familyID := uuid.New()
-		revokedToken := &refresh_token.RefreshToken{
+		revokedToken := &refreshtoken.RefreshToken{
 			ID:        uuid.New(),
 			UserID:    uuid.New(),
 			FamilyID:  familyID,
@@ -78,7 +78,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 		uc := NewRefreshUseCase(tx, rtRepo, &fakeUserRepo{}, nil, &fakeOpaqueTokenGenerator{}, time.Hour)
 
 		_, err := uc.Execute(context.Background(), RefreshInput{RefreshToken: "reused-token"})
-		if !errors.Is(err, refresh_token.ErrInvalidToken) {
+		if !errors.Is(err, refreshtoken.ErrInvalidToken) {
 			t.Fatalf("expected ErrInvalidToken, got %v", err)
 		}
 		if !rtRepo.revokedFamilyCall || rtRepo.revokedFamilyID != familyID {
@@ -91,7 +91,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 
 	t.Run("reused token rolls back if RevokeByFamilyID fails", func(t *testing.T) {
 		now := time.Now().UTC()
-		revokedToken := &refresh_token.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: now.Add(time.Hour), RevokedAt: &now}
+		revokedToken := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: now.Add(time.Hour), RevokedAt: &now}
 		dbErr := errors.New("revoke family failed")
 		tx := &fakeTxManager{}
 		uc := NewRefreshUseCase(tx, &fakeRefreshTokenRepo{token: revokedToken, revokeFamilyErr: dbErr}, &fakeUserRepo{}, nil, &fakeOpaqueTokenGenerator{}, time.Hour)
@@ -106,12 +106,12 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 	})
 
 	t.Run("expired token returns ErrInvalidToken without revoking family", func(t *testing.T) {
-		expired := &refresh_token.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(-time.Minute)}
+		expired := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(-time.Minute)}
 		rtRepo := &fakeRefreshTokenRepo{token: expired}
 		uc := NewRefreshUseCase(&fakeTxManager{}, rtRepo, &fakeUserRepo{}, nil, &fakeOpaqueTokenGenerator{}, time.Hour)
 
 		_, err := uc.Execute(context.Background(), RefreshInput{RefreshToken: "expired"})
-		if !errors.Is(err, refresh_token.ErrInvalidToken) {
+		if !errors.Is(err, refreshtoken.ErrInvalidToken) {
 			t.Fatalf("expected ErrInvalidToken, got %v", err)
 		}
 		if rtRepo.revokedFamilyCall {
@@ -120,7 +120,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 	})
 
 	t.Run("user status checks (missing, suspended, unverified)", func(t *testing.T) {
-		activeTok := &refresh_token.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Hour)}
+		activeTok := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Hour)}
 
 		suspended, _ := user.NewUser("s@example.com", "susp1234", "hash")
 		suspended.Suspend(time.Now().UTC())
@@ -131,7 +131,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 			u       *user.User
 			wantErr error
 		}{
-			{name: "missing user", u: nil, wantErr: refresh_token.ErrInvalidToken},
+			{name: "missing user", u: nil, wantErr: refreshtoken.ErrInvalidToken},
 			{name: "suspended user", u: suspended, wantErr: user.ErrUserSuspended},
 			{name: "unverified user", u: unverified, wantErr: user.ErrEmailNotVerified},
 		}
@@ -148,7 +148,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 
 	t.Run("propagates downstream errors and rolls back", func(t *testing.T) {
 		u := mustNewVerifiedUser("alice@example.com")
-		activeTok := &refresh_token.RefreshToken{ID: uuid.New(), UserID: u.ID, FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Hour)}
+		activeTok := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: u.ID, FamilyID: uuid.New(), ExpiresAt: time.Now().UTC().Add(time.Hour)}
 		sentinel := errors.New("downstream error")
 
 		cases := []struct {

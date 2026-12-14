@@ -1,11 +1,11 @@
 package mapper
 
 import (
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 )
 
-func ToRefreshTokenModel(entity *refresh_token.RefreshToken) *model.RefreshTokenModel {
+func ToRefreshTokenModel(entity *refreshtoken.RefreshToken) *model.RefreshTokenModel {
 	if entity == nil {
 		return nil
 	}
@@ -24,12 +24,12 @@ func ToRefreshTokenModel(entity *refresh_token.RefreshToken) *model.RefreshToken
 	}
 }
 
-func ToRefreshTokenEntity(m *model.RefreshTokenModel) *refresh_token.RefreshToken {
+func ToRefreshTokenEntity(m *model.RefreshTokenModel) *refreshtoken.RefreshToken {
 	if m == nil {
 		return nil
 	}
 
-	return &refresh_token.RefreshToken{
+	return &refreshtoken.RefreshToken{
 		ID:        m.ID,
 		UserID:    m.UserID,
 		FamilyID:  m.FamilyID,

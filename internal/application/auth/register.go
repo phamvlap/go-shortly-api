@@ -11,7 +11,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/validate"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/pkg/random"
 )
 
@@ -106,10 +106,10 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, input RegisterInput) (*u
 			return nil, err
 		}
 
-		verificationCodeEntity, code, err := verification_code.NewVerificationCode(
+		verificationCodeEntity, code, err := verificationcode.NewVerificationCode(
 			uc.secretKey,
 			userEntity.ID,
-			verification_code.PurposeEmailVerification,
+			verificationcode.PurposeEmailVerification,
 			verificationCodeTTL,
 		)
 		if err != nil {

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/phamvlap/shortly-api/internal/application/ports"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 )
 
 type LogoutInput struct {
@@ -43,7 +43,7 @@ func (uc *LogoutUseCase) Execute(ctx context.Context, input LogoutInput) error {
 	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		curRefreshToken, err := uc.refreshTokenRepository.FindByTokenHashForUpdate(txCtx, hashedToken)
 		if err != nil {
-			if errors.Is(err, refresh_token.ErrNotFound) {
+			if errors.Is(err, refreshtoken.ErrNotFound) {
 				return nil
 			}
 			return err

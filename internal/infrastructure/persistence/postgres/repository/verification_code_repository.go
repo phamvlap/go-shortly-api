@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 	"gorm.io/gorm"
@@ -21,7 +21,7 @@ func NewVerificationCodeRepository(db *gorm.DB) *VerificationCodeRepository {
 	return &VerificationCodeRepository{db: db}
 }
 
-func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verification_code.VerificationCode) error {
+func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verificationcode.VerificationCode) error {
 	verificationCodeModel := mapper.ToVerificationCodeModel(entity)
 
 	err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Create(ctx, verificationCodeModel)
@@ -35,7 +35,7 @@ func (r *VerificationCodeRepository) Save(ctx context.Context, entity *verificat
 	return nil
 }
 
-func (r *VerificationCodeRepository) FindLatestByUserIDForUpdate(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) (*verification_code.VerificationCode, error) {
+func (r *VerificationCodeRepository) FindLatestByUserIDForUpdate(ctx context.Context, userID uuid.UUID, purpose verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
 	var verificationCodeModel model.VerificationCodeModel
 
 	err := dbFromContext(ctx, r.db).
@@ -46,7 +46,7 @@ func (r *VerificationCodeRepository) FindLatestByUserIDForUpdate(ctx context.Con
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, verification_code.ErrNotFound
+			return nil, verificationcode.ErrNotFound
 		}
 		return nil, err
 	}
@@ -62,12 +62,12 @@ func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return verification_code.ErrExpiredOrUsed
+		return verificationcode.ErrExpiredOrUsed
 	}
 	return nil
 }
 
-func (r *VerificationCodeRepository) InvalidatePreviousActiveCodes(ctx context.Context, userID uuid.UUID, purpose verification_code.Purpose) error {
+func (r *VerificationCodeRepository) InvalidatePreviousActiveCodes(ctx context.Context, userID uuid.UUID, purpose verificationcode.Purpose) error {
 	_, err := gorm.G[model.VerificationCodeModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()", userID, purpose).Delete(ctx)
 	if err != nil {
 		return err

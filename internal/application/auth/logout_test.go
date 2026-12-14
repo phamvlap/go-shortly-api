@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/phamvlap/shortly-api/internal/domain/refresh_token"
+	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
 )
 
 func TestLogoutUseCase_Execute(t *testing.T) {
@@ -28,7 +28,7 @@ func TestLogoutUseCase_Execute(t *testing.T) {
 
 	t.Run("happy path trims token, hashes, and revokes family", func(t *testing.T) {
 		familyID := uuid.New()
-		tok := &refresh_token.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: familyID, ExpiresAt: time.Now().UTC().Add(time.Hour)}
+		tok := &refreshtoken.RefreshToken{ID: uuid.New(), UserID: uuid.New(), FamilyID: familyID, ExpiresAt: time.Now().UTC().Add(time.Hour)}
 		tx := &fakeTxManager{}
 		rtRepo := &fakeRefreshTokenRepo{token: tok}
 		opaque := &fakeOpaqueTokenGenerator{}
@@ -72,7 +72,7 @@ func TestLogoutUseCase_Execute(t *testing.T) {
 			t.Fatalf("expected rollback, got %d", tx.rolledBack)
 		}
 
-		tok := &refresh_token.RefreshToken{ID: uuid.New(), FamilyID: uuid.New()}
+		tok := &refreshtoken.RefreshToken{ID: uuid.New(), FamilyID: uuid.New()}
 		tx = &fakeTxManager{}
 		uc = NewLogoutUseCase(tx, &fakeRefreshTokenRepo{token: tok, revokeFamilyErr: dbErr}, &fakeOpaqueTokenGenerator{})
 		if err := uc.Execute(context.Background(), LogoutInput{RefreshToken: "tok"}); !errors.Is(err, dbErr) {

@@ -4,13 +4,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 )
 
 type VerificationCodeModel struct {
 	BaseModel
 	CodeHash  string                    `gorm:"type:varchar(64);not null"`
-	Purpose   verification_code.Purpose `gorm:"type:varchar(64);not null"`
+	Purpose   verificationcode.Purpose `gorm:"type:varchar(64);not null"`
 	ExpiresAt time.Time                 `gorm:"type:timestamptz;not null"`
 	UsedAt    *time.Time                `gorm:"type:timestamptz"`
 	UserID    uuid.UUID                 `gorm:"type:uuid;not null"`

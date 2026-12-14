@@ -1,11 +1,11 @@
 package mapper
 
 import (
-	"github.com/phamvlap/shortly-api/internal/domain/verification_code"
+	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
 )
 
-func ToVerificationCodeModel(entity *verification_code.VerificationCode) *model.VerificationCodeModel {
+func ToVerificationCodeModel(entity *verificationcode.VerificationCode) *model.VerificationCodeModel {
 	if entity == nil {
 		return nil
 	}
@@ -24,12 +24,12 @@ func ToVerificationCodeModel(entity *verification_code.VerificationCode) *model.
 	}
 }
 
-func ToVerificationCodeEntity(m *model.VerificationCodeModel) *verification_code.VerificationCode {
+func ToVerificationCodeEntity(m *model.VerificationCodeModel) *verificationcode.VerificationCode {
 	if m == nil {
 		return nil
 	}
 
-	return &verification_code.VerificationCode{
+	return &verificationcode.VerificationCode{
 		ID:        m.ID,
 		CodeHash:  m.CodeHash,
 		Purpose:   m.Purpose,

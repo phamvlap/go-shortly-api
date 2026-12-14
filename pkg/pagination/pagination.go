@@ -55,22 +55,22 @@ type PageNumberResponse[T any] struct {
 	Links PageNumberLinks `json:"links"`
 }
 
-func buildPageUrl(parsedUrl *url.URL, page int, pageSize int, condition bool) *string {
-	if !condition || parsedUrl == nil {
+func buildPageURL(parsedURL *url.URL, page int, pageSize int, condition bool) *string {
+	if !condition || parsedURL == nil {
 		return nil
 	}
 
 	// Copy existing query parameters
-	queryParams := parsedUrl.Query()
+	queryParams := parsedURL.Query()
 	queryParams.Set("page", fmt.Sprintf("%d", page))
 	queryParams.Set("page_size", fmt.Sprintf("%d", pageSize))
 
 	// Build the relative URL with updated query parameters
-	relativeUrl := fmt.Sprintf("%s?%s", parsedUrl.Path, queryParams.Encode())
-	return &relativeUrl
+	relativeURL := fmt.Sprintf("%s?%s", parsedURL.Path, queryParams.Encode())
+	return &relativeURL
 }
 
-func BuildPageNumberResponse[T any](items []T, totalItems int64, params PageNumberParams, rawUrl string) PageNumberResponse[T] {
+func BuildPageNumberResponse[T any](items []T, totalItems int64, params PageNumberParams, rawURL string) PageNumberResponse[T] {
 	// Ensure items is not nil to avoid null in JSON response
 	if items == nil {
 		items = make([]T, 0)
@@ -80,9 +80,9 @@ func BuildPageNumberResponse[T any](items []T, totalItems int64, params PageNumb
 	totalPages := int(math.Ceil(float64(totalItems) / float64(params.PageSize)))
 
 	// Parse the original URL
-	parsedUrl, err := url.Parse(rawUrl)
+	parsedURL, err := url.Parse(rawURL)
 	if err != nil {
-		parsedUrl = nil
+		parsedURL = nil
 	}
 
 	return PageNumberResponse[T]{
@@ -94,8 +94,8 @@ func BuildPageNumberResponse[T any](items []T, totalItems int64, params PageNumb
 			TotalPages: totalPages,
 		},
 		Links: PageNumberLinks{
-			Prev: buildPageUrl(parsedUrl, params.Page-1, params.PageSize, params.Page > 1 && params.Page <= totalPages+1),
-			Next: buildPageUrl(parsedUrl, params.Page+1, params.PageSize, params.Page < totalPages),
+			Prev: buildPageURL(parsedURL, params.Page-1, params.PageSize, params.Page > 1 && params.Page <= totalPages+1),
+			Next: buildPageURL(parsedURL, params.Page+1, params.PageSize, params.Page < totalPages),
 		},
 	}
 }

@@ -68,10 +68,10 @@ func (j *JWTAuth) Verify(token string) (*ports.Principal, error) {
 		return nil, err
 	}
 
-	userId, err := uuid.Parse(c.Subject)
+	userID, err := uuid.Parse(c.Subject)
 	if err != nil {
 		return nil, err
 	}
 
-	return &ports.Principal{UserID: userId}, nil
+	return &ports.Principal{UserID: userID}, nil
 }

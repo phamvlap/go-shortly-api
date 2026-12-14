@@ -26,10 +26,10 @@ func ToGetStartedResponse(email string, entity *user.User) GetStartedResponse {
 		}
 	}
 
-	userId := entity.ID.String()
+	userID := entity.ID.String()
 	status := string(entity.Status)
 	return GetStartedResponse{
-		ID:              &userId,
+		ID:              &userID,
 		Email:           email,
 		IsSuperUser:     entity.IsSuperUser,
 		Status:          &status,

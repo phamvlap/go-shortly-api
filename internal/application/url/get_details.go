@@ -10,7 +10,7 @@ import (
 
 type GetURLDetailsInput struct {
 	UserID uuid.UUID
-	UrlID  uuid.UUID
+	URLID  uuid.UUID
 }
 
 type GetURLDetailsUseCase struct {
@@ -24,7 +24,7 @@ func NewGetURLDetailsUseCase(urlRepository ports.URLRepository) *GetURLDetailsUs
 }
 
 func (uc *GetURLDetailsUseCase) Execute(ctx context.Context, input GetURLDetailsInput) (*url.URL, error) {
-	urlEntity, err := uc.urlRepository.GetByID(ctx, input.UserID, input.UrlID)
+	urlEntity, err := uc.urlRepository.GetByID(ctx, input.UserID, input.URLID)
 	if err != nil {
 		return nil, err
 	}

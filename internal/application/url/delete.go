@@ -10,7 +10,7 @@ import (
 
 type DeleteURLInput struct {
 	UserID uuid.UUID
-	UrlID  uuid.UUID
+	URLID  uuid.UUID
 }
 
 type DeleteURLUseCase struct {
@@ -26,7 +26,7 @@ func NewDeleteURLUseCase(urlRepository ports.URLRepository, urlCache ports.URLCa
 }
 
 func (uc *DeleteURLUseCase) Execute(ctx context.Context, input DeleteURLInput) error {
-	shortCode, err := uc.urlRepository.Delete(ctx, input.UserID, input.UrlID)
+	shortCode, err := uc.urlRepository.Delete(ctx, input.UserID, input.URLID)
 	if err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func (uc *DeleteURLUseCase) Execute(ctx context.Context, input DeleteURLInput) e
 			slog.WarnContext(
 				ctx,
 				"failed to invalidate URL cache after deletion",
-				"url_id", input.UrlID,
+				"url_id", input.URLID,
 				"short_code", shortCode,
 				"error", cacheErr,
 			)

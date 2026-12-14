@@ -157,7 +157,7 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 
 	urlEntity, err := h.getURLDetailsUseCase.Execute(c.Context(), appurl.GetURLDetailsInput{
 		UserID: principal.UserID,
-		UrlID:  urlID,
+		URLID:  urlID,
 	})
 
 	if err != nil {
@@ -194,7 +194,7 @@ func (h *URLHandler) DeleteURL(c fiber.Ctx) error {
 
 	err = h.deleteURLUseCase.Execute(c.Context(), appurl.DeleteURLInput{
 		UserID: principal.UserID,
-		UrlID:  urlID,
+		URLID:  urlID,
 	})
 
 	if err != nil {
@@ -221,7 +221,7 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 
 	originalURL, err := h.resolveURLUseCase.Execute(c.Context(), appurl.ResolveURLInput{
 		ShortCode:    shortCode,
-		IpAddress:    utils.CopyString(c.IP()),
+		IPAddress:    utils.CopyString(c.IP()),
 		UserAgent:    string(c.Request().Header.UserAgent()),
 		Referer:      string(c.Request().Header.Referer()),
 		SkipTracking: shouldSkipClickTracking(c),

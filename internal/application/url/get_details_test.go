@@ -24,7 +24,7 @@ func TestGetURLDetailsUseCase_Execute(t *testing.T) {
 			},
 		}
 
-		got, err := NewGetURLDetailsUseCase(repo).Execute(context.Background(), GetURLDetailsInput{UserID: userID, UrlID: urlID})
+		got, err := NewGetURLDetailsUseCase(repo).Execute(context.Background(), GetURLDetailsInput{UserID: userID, URLID: urlID})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -40,7 +40,7 @@ func TestGetURLDetailsUseCase_Execute(t *testing.T) {
 					return nil, wantErr
 				},
 			}
-			_, err := NewGetURLDetailsUseCase(repo).Execute(context.Background(), GetURLDetailsInput{UserID: userID, UrlID: urlID})
+			_, err := NewGetURLDetailsUseCase(repo).Execute(context.Background(), GetURLDetailsInput{UserID: userID, URLID: urlID})
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("expected %v, got %v", wantErr, err)
 			}

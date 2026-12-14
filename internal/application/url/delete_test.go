@@ -78,7 +78,7 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 		cache := &stubURLCache{}
 		uc := NewDeleteURLUseCase(repo, cache)
 
-		if err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, UrlID: urlID}); err != nil {
+		if err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID}); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
@@ -96,7 +96,7 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 		cache := &stubURLCache{}
 		uc := NewDeleteURLUseCase(repo, cache)
 
-		err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, UrlID: urlID})
+		err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID})
 		if !errors.Is(err, domainurl.ErrURLNotFound) {
 			t.Fatalf("expected ErrURLNotFound, got %v", err)
 		}
@@ -115,7 +115,7 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 		cache := &stubURLCache{deleteErr: errors.New("redis unavailable")}
 		uc := NewDeleteURLUseCase(repo, cache)
 
-		if err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, UrlID: urlID}); err != nil {
+		if err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID}); err != nil {
 			t.Fatalf("expected nil error when cache delete fails, got %v", err)
 		}
 
@@ -130,7 +130,7 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 				return "abc1234", nil
 			},
 		}
-		if err := NewDeleteURLUseCase(repo, nil).Execute(context.Background(), DeleteURLInput{UserID: userID, UrlID: urlID}); err != nil {
+		if err := NewDeleteURLUseCase(repo, nil).Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID}); err != nil {
 			t.Fatalf("expected nil error with nil cache, got %v", err)
 		}
 
@@ -140,7 +140,7 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 			},
 		}
 		cache := &stubURLCache{}
-		if err := NewDeleteURLUseCase(emptyRepo, cache).Execute(context.Background(), DeleteURLInput{UserID: userID, UrlID: urlID}); err != nil {
+		if err := NewDeleteURLUseCase(emptyRepo, cache).Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID}); err != nil {
 			t.Fatalf("expected nil error with empty shortCode, got %v", err)
 		}
 		if len(cache.deletedCodes) != 0 {

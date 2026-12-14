@@ -112,7 +112,7 @@ func TestResolveURLUseCase_Execute_RejectsInvalidShortCodes(t *testing.T) {
 }
 
 func TestResolveURLUseCase_Execute_Hardening(t *testing.T) {
-	t.Run("degrades gracefully when cache Get and Set fail and populates ClickEvent.UrlID", func(t *testing.T) {
+	t.Run("degrades gracefully when cache Get and Set fail and populates ClickEvent.URLID", func(t *testing.T) {
 		urlID := uuid.New()
 		repo := &stubURLRepository{
 			resolveFn: func(context.Context, string) (*domainurl.URL, error) {
@@ -133,7 +133,7 @@ func TestResolveURLUseCase_Execute_Hardening(t *testing.T) {
 
 		got, err := uc.Execute(context.Background(), ResolveURLInput{
 			ShortCode: "abc1234",
-			IpAddress: "127.0.0.1",
+			IPAddress: "127.0.0.1",
 			UserAgent: "test-agent",
 			Referer:   "https://ref.example.com",
 		})
@@ -312,7 +312,7 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 
 		got, err := uc.Execute(context.Background(), ResolveURLInput{
 			ShortCode: strings.Repeat("A", maxShortCodeLength),
-			IpAddress: "203.0.113.5",
+			IPAddress: "203.0.113.5",
 			UserAgent: "Mozilla/5.0",
 			Referer:   "https://ref.example.org",
 		})

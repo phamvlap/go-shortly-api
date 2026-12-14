@@ -21,7 +21,7 @@ const (
 
 type ResolveURLInput struct {
 	ShortCode    string
-	IpAddress    string
+	IPAddress    string
 	UserAgent    string
 	Referer      string
 	SkipTracking bool
@@ -125,7 +125,7 @@ func (uc *ResolveURLUseCase) handleResolvedURL(ctx context.Context, entity *url.
 				EventID:    eventID,
 				URLID:      entity.ID,
 				ShortCode:  input.ShortCode,
-				IPAddress:  input.IpAddress,
+				IPAddress:  input.IPAddress,
 				UserAgent:  input.UserAgent,
 				Referer:    input.Referer,
 				OccurredAt: now,

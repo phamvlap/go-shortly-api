@@ -33,8 +33,8 @@ func TestGetURLDetailsUseCase_Execute(t *testing.T) {
 		}
 	})
 
-	t.Run("propagates ErrURLNotFound and unexpected errors", func(t *testing.T) {
-		for _, wantErr := range []error{domainurl.ErrURLNotFound, errors.New("db error")} {
+	t.Run("propagates ErrNotFound and unexpected errors", func(t *testing.T) {
+		for _, wantErr := range []error{domainurl.ErrNotFound, errors.New("db error")} {
 			repo := &stubURLRepository{
 				getByIDFn: func(context.Context, uuid.UUID, uuid.UUID) (*domainurl.URL, error) {
 					return nil, wantErr

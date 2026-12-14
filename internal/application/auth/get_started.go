@@ -39,7 +39,7 @@ func (uc *GetStartedUseCase) Execute(ctx context.Context, input GetStartedInput)
 
 	// If the user does not exist, return an empty user with the normalized email
 	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
+		if errors.Is(err, user.ErrNotFound) {
 			return &GetStartedOutput{
 				Email: input.Email,
 				User:  nil,

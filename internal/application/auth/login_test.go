@@ -96,8 +96,8 @@ func TestLoginUseCase_Execute(t *testing.T) {
 		uc, _ := NewLoginUseCase(&fakeUserRepo{user: u}, &fakePasswordHasher{}, &fakeRefreshTokenRepo{}, &fakeJWTAuth{}, &fakeOpaqueTokenGenerator{}, time.Hour)
 
 		_, err := uc.Execute(context.Background(), LoginInput{Email: "alice@example.com", Password: "password123"})
-		if !errors.Is(err, user.ErrUserSuspended) {
-			t.Fatalf("expected ErrUserSuspended, got %v", err)
+		if !errors.Is(err, user.ErrSuspended) {
+			t.Fatalf("expected ErrSuspended, got %v", err)
 		}
 	})
 

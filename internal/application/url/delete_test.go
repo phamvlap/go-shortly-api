@@ -91,15 +91,15 @@ func TestDeleteURLUseCase_Execute(t *testing.T) {
 	t.Run("returns repository error without touching cache", func(t *testing.T) {
 		repo := &stubURLRepository{
 			deleteFn: func(context.Context, uuid.UUID, uuid.UUID) (string, error) {
-				return "", domainurl.ErrURLNotFound
+				return "", domainurl.ErrNotFound
 			},
 		}
 		cache := &stubURLCache{}
 		uc := NewDeleteURLUseCase(repo, cache)
 
 		err := uc.Execute(context.Background(), DeleteURLInput{UserID: userID, URLID: urlID})
-		if !errors.Is(err, domainurl.ErrURLNotFound) {
-			t.Fatalf("expected ErrURLNotFound, got %v", err)
+		if !errors.Is(err, domainurl.ErrNotFound) {
+			t.Fatalf("expected ErrNotFound, got %v", err)
 		}
 
 		if len(cache.deletedCodes) != 0 {

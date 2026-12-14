@@ -23,9 +23,11 @@ type stubProfileUserRepo struct {
 	err  error
 }
 
-func (r *stubProfileUserRepo) Create(context.Context, *user.User) error                { return nil }
-func (r *stubProfileUserRepo) ExistsByEmail(context.Context, string) (bool, error)     { return false, nil }
-func (r *stubProfileUserRepo) FindByEmail(context.Context, string) (*user.User, error) { return nil, nil }
+func (r *stubProfileUserRepo) Create(context.Context, *user.User) error            { return nil }
+func (r *stubProfileUserRepo) ExistsByEmail(context.Context, string) (bool, error) { return false, nil }
+func (r *stubProfileUserRepo) FindByEmail(context.Context, string) (*user.User, error) {
+	return nil, nil
+}
 func (r *stubProfileUserRepo) FindByEmailForUpdate(context.Context, string) (*user.User, error) {
 	return nil, nil
 }
@@ -37,7 +39,7 @@ func (r *stubProfileUserRepo) FindByID(context.Context, uuid.UUID) (*user.User, 
 		return nil, r.err
 	}
 	if r.user == nil {
-		return nil, user.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return r.user, nil
 }

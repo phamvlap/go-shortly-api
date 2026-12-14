@@ -80,7 +80,7 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, url.ErrURLNotFound
+			return nil, url.ErrNotFound
 		}
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid
 	}
 
 	if tx.RowsAffected == 0 {
-		return "", url.ErrURLNotFound
+		return "", url.ErrNotFound
 	}
 
 	return deleted.ShortCode, nil
@@ -110,7 +110,7 @@ func (r *URLRepository) GetByShortCode(ctx context.Context, shortCode string) (*
 	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("short_code = ?", shortCode).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, url.ErrURLNotFound
+			return nil, url.ErrNotFound
 		}
 		return nil, err
 	}

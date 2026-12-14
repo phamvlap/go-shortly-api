@@ -16,9 +16,9 @@ type stubUserRepo struct {
 	err  error
 }
 
-func (r *stubUserRepo) Create(context.Context, *user.User) error                 { return nil }
-func (r *stubUserRepo) ExistsByEmail(context.Context, string) (bool, error)      { return false, nil }
-func (r *stubUserRepo) FindByEmail(context.Context, string) (*user.User, error)  { return nil, nil }
+func (r *stubUserRepo) Create(context.Context, *user.User) error                { return nil }
+func (r *stubUserRepo) ExistsByEmail(context.Context, string) (bool, error)     { return false, nil }
+func (r *stubUserRepo) FindByEmail(context.Context, string) (*user.User, error) { return nil, nil }
 func (r *stubUserRepo) FindByEmailForUpdate(context.Context, string) (*user.User, error) {
 	return nil, nil
 }
@@ -28,7 +28,7 @@ func (r *stubUserRepo) FindByID(context.Context, uuid.UUID) (*user.User, error) 
 		return nil, r.err
 	}
 	if r.user == nil {
-		return nil, user.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return r.user, nil
 }
@@ -45,19 +45,19 @@ func TestGetProfileUseCase_Execute(t *testing.T) {
 		}
 	})
 
-	t.Run("maps ErrUserNotFound to auth.ErrInvalidToken", func(t *testing.T) {
+	t.Run("maps ErrNotFound to auth.ErrInvalidToken", func(t *testing.T) {
 		_, err := NewGetProfileUseCase(&stubUserRepo{}).Execute(context.Background(), uuid.New())
 		if !errors.Is(err, auth.ErrInvalidToken) {
 			t.Fatalf("expected auth.ErrInvalidToken, got %v", err)
 		}
 	})
 
-	t.Run("returns ErrUserSuspended for suspended user", func(t *testing.T) {
+	t.Run("returns ErrSuspended for suspended user", func(t *testing.T) {
 		u, _ := user.NewUser("alice@example.com", "alice123", "hash")
 		u.Suspend(time.Now().UTC())
 		_, err := NewGetProfileUseCase(&stubUserRepo{user: u}).Execute(context.Background(), u.ID)
-		if !errors.Is(err, user.ErrUserSuspended) {
-			t.Fatalf("expected ErrUserSuspended, got %v", err)
+		if !errors.Is(err, user.ErrSuspended) {
+			t.Fatalf("expected ErrSuspended, got %v", err)
 		}
 	})
 

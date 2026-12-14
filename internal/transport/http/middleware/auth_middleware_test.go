@@ -39,10 +39,10 @@ func (s *stubUserRepository) FindByID(context.Context, uuid.UUID) (*user.User, e
 	return s.user, s.err
 }
 func (s *stubUserRepository) FindByEmail(context.Context, string) (*user.User, error) {
-	return nil, user.ErrUserNotFound
+	return nil, user.ErrNotFound
 }
 func (s *stubUserRepository) FindByEmailForUpdate(context.Context, string) (*user.User, error) {
-	return nil, user.ErrUserNotFound
+	return nil, user.ErrNotFound
 }
 func (s *stubUserRepository) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time) error {
 	return nil
@@ -98,7 +98,7 @@ func TestAuthMiddleware_UserStatusEnforcement(t *testing.T) {
 		},
 		{
 			name:       "deleted or missing user is rejected with 401",
-			repoErr:    user.ErrUserNotFound,
+			repoErr:    user.ErrNotFound,
 			wantStatus: http.StatusUnauthorized,
 			wantCode:   "unauthorized",
 		},

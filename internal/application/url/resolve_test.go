@@ -99,8 +99,8 @@ func TestResolveURLUseCase_Execute_RejectsInvalidShortCodes(t *testing.T) {
 			uc := NewResolveURLUseCase(repo, cache, nil)
 
 			_, err := uc.Execute(context.Background(), ResolveURLInput{ShortCode: tc.code})
-			if !errors.Is(err, domainurl.ErrURLNotFound) {
-				t.Fatalf("expected ErrURLNotFound for %q, got %v", tc.code, err)
+			if !errors.Is(err, domainurl.ErrNotFound) {
+				t.Fatalf("expected ErrNotFound for %q, got %v", tc.code, err)
 			}
 			if cache.getCalled {
 				t.Fatalf("expected cache not to be queried for invalid short code %q", tc.code)
@@ -212,8 +212,8 @@ func TestResolveURLUseCase_Execute_Hardening(t *testing.T) {
 				uc := NewResolveURLUseCase(repo, cache, nil)
 
 				_, err := uc.Execute(context.Background(), ResolveURLInput{ShortCode: tc.entity.ShortCode})
-				if !errors.Is(err, domainurl.ErrURLNotFound) {
-					t.Fatalf("expected ErrURLNotFound, got %v", err)
+				if !errors.Is(err, domainurl.ErrNotFound) {
+					t.Fatalf("expected ErrNotFound, got %v", err)
 				}
 				if cache.setCalls != 0 {
 					t.Fatalf("expected inactive URL not to be cached as active, got %d Set calls", cache.setCalls)
@@ -353,7 +353,7 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 		}
 	})
 
-	t.Run("cache hit with expired or disabled URL returns ErrURLNotFound without tracking", func(t *testing.T) {
+	t.Run("cache hit with expired or disabled URL returns ErrNotFound without tracking", func(t *testing.T) {
 		past := time.Now().UTC().Add(-time.Minute)
 		for _, entity := range []*domainurl.URL{
 			{ID: uuid.New(), ShortCode: "exp1", OriginalURL: "https://a.com", Status: domainurl.StatusActive, ExpiresAt: &past},
@@ -362,13 +362,13 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 			tracker := &spyClickTracker{}
 			cache := &spyURLCache{getResult: ports.CacheHit, getEntity: entity}
 			_, err := NewResolveURLUseCase(&stubURLRepository{}, cache, tracker).Execute(context.Background(), ResolveURLInput{ShortCode: entity.ShortCode})
-			if !errors.Is(err, domainurl.ErrURLNotFound) || len(tracker.events) != 0 {
-				t.Fatalf("expected ErrURLNotFound and 0 clicks, got err=%v clicks=%d", err, len(tracker.events))
+			if !errors.Is(err, domainurl.ErrNotFound) || len(tracker.events) != 0 {
+				t.Fatalf("expected ErrNotFound and 0 clicks, got err=%v clicks=%d", err, len(tracker.events))
 			}
 		}
 	})
 
-	t.Run("cache not-found sentinel returns ErrURLNotFound without DB query", func(t *testing.T) {
+	t.Run("cache not-found sentinel returns ErrNotFound without DB query", func(t *testing.T) {
 		dbCalled := false
 		repo := &stubURLRepository{
 			resolveFn: func(context.Context, string) (*domainurl.URL, error) {
@@ -378,21 +378,21 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 		}
 		cache := &spyURLCache{getResult: ports.CacheNotFoundSentinel}
 		_, err := NewResolveURLUseCase(repo, cache, nil).Execute(context.Background(), ResolveURLInput{ShortCode: "missing1"})
-		if !errors.Is(err, domainurl.ErrURLNotFound) || dbCalled {
-			t.Fatalf("expected ErrURLNotFound without DB call, got err=%v dbCalled=%v", err, dbCalled)
+		if !errors.Is(err, domainurl.ErrNotFound) || dbCalled {
+			t.Fatalf("expected ErrNotFound without DB call, got err=%v dbCalled=%v", err, dbCalled)
 		}
 	})
 
-	t.Run("DB ErrURLNotFound populates SetNotFound; unexpected DB error does not", func(t *testing.T) {
+	t.Run("DB ErrNotFound populates SetNotFound; unexpected DB error does not", func(t *testing.T) {
 		cache := &spyURLCache{setNotFoundErr: errors.New("redis down")}
 		repo := &stubURLRepository{
 			resolveFn: func(context.Context, string) (*domainurl.URL, error) {
-				return nil, domainurl.ErrURLNotFound
+				return nil, domainurl.ErrNotFound
 			},
 		}
 		_, err := NewResolveURLUseCase(repo, cache, nil).Execute(context.Background(), ResolveURLInput{ShortCode: "miss2"})
-		if !errors.Is(err, domainurl.ErrURLNotFound) || cache.notFoundCalls != 1 {
-			t.Fatalf("expected ErrURLNotFound + 1 SetNotFound call, got err=%v calls=%d", err, cache.notFoundCalls)
+		if !errors.Is(err, domainurl.ErrNotFound) || cache.notFoundCalls != 1 {
+			t.Fatalf("expected ErrNotFound + 1 SetNotFound call, got err=%v calls=%d", err, cache.notFoundCalls)
 		}
 
 		dbErr := errors.New("postgres down")

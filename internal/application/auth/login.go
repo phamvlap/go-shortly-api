@@ -72,7 +72,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	// Find the user by email
 	userEntity, err := uc.userRepository.FindByEmail(ctx, input.Email)
 	if err != nil {
-		if errors.Is(err, user.ErrUserNotFound) {
+		if errors.Is(err, user.ErrNotFound) {
 			// Run a constant-cost hash comparison to keep response latency uniform with wrong-password failures.
 			_ = uc.passwordHasher.Compare(uc.dummyHash, input.Password)
 			return nil, apperrors.UnauthorizedError("invalid_credentials", "invalid email or password", err)
@@ -86,7 +86,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 	}
 
 	if userEntity.IsSuspended() {
-		return nil, user.ErrUserSuspended
+		return nil, user.ErrSuspended
 	}
 
 	if !userEntity.IsEmailVerified() {

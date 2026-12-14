@@ -59,7 +59,7 @@ func (r *UserRepository) FindByID(ctx context.Context, id uuid.UUID) (*user.User
 	userModel, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("id = ?", id).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, user.ErrUserNotFound
+			return nil, user.ErrNotFound
 		}
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*user.U
 	userModel, err := gorm.G[model.UserModel](dbFromContext(ctx, r.db)).Where("email = ?", email).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, user.ErrUserNotFound
+			return nil, user.ErrNotFound
 		}
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (r *UserRepository) FindByEmailForUpdate(ctx context.Context, email string)
 		First(&userModel).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, user.ErrUserNotFound
+			return nil, user.ErrNotFound
 		}
 		return nil, err
 	}

@@ -22,7 +22,7 @@ func NewGetProfileUseCase(userRepository ports.UserRepository) *GetProfileUseCas
 
 func (uc *GetProfileUseCase) Execute(ctx context.Context, userID uuid.UUID) (*user.User, error) {
 	userEntity, err := uc.userRepository.FindByID(ctx, userID)
-	if errors.Is(err, user.ErrUserNotFound) {
+	if errors.Is(err, user.ErrNotFound) {
 		return nil, auth.ErrInvalidToken
 	}
 
@@ -31,7 +31,7 @@ func (uc *GetProfileUseCase) Execute(ctx context.Context, userID uuid.UUID) (*us
 	}
 
 	if userEntity.IsSuspended() {
-		return nil, user.ErrUserSuspended
+		return nil, user.ErrSuspended
 	}
 
 	return userEntity, nil

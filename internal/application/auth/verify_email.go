@@ -47,7 +47,7 @@ func (uc *VerifyEmailUseCase) Execute(ctx context.Context, input VerifyEmailInpu
 	return uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
 		userEntity, err := uc.userRepository.FindByEmailForUpdate(txCtx, input.Email)
 		if err != nil {
-			if errors.Is(err, user.ErrUserNotFound) {
+			if errors.Is(err, user.ErrNotFound) {
 				return verificationcode.ErrInvalidCode
 			}
 			return err

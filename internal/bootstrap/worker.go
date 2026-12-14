@@ -57,8 +57,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 		}
 	}()
 
-	// Initialize external services, analytics use cases, and worker task handlers.
-	emailService, err := mailer.NewResendMailer(
+	emailService, err := mailer.NewResend(
 		cfg.Resend.APIKey,
 		cfg.Resend.FromEmail,
 	)

@@ -72,10 +72,10 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		wantStatus int
 		wantCode   string
 	}{
-		{name: "user.ErrUserNotFound", err: fmt.Errorf("wrap: %w", user.ErrUserNotFound), wantStatus: 404, wantCode: "not_found"},
+		{name: "user.ErrNotFound", err: fmt.Errorf("wrap: %w", user.ErrNotFound), wantStatus: 404, wantCode: "not_found"},
 		{name: "refreshtoken.ErrNotFound", err: refreshtoken.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "verificationcode.ErrNotFound", err: verificationcode.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
-		{name: "url.ErrURLNotFound", err: url.ErrURLNotFound, wantStatus: 404, wantCode: "not_found"},
+		{name: "url.ErrNotFound", err: url.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "user.ErrEmailAlreadyExists", err: user.ErrEmailAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "user.ErrUsernameAlreadyExists", err: user.ErrUsernameAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "url.ErrShortCodeAlreadyExists", err: url.ErrShortCodeAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
@@ -84,7 +84,7 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		{name: "verificationcode.ErrExpiredOrUsed", err: verificationcode.ErrExpiredOrUsed, wantStatus: 400, wantCode: "verification_code_expired"},
 		{name: "verificationcode.ErrInvalidCode", err: verificationcode.ErrInvalidCode, wantStatus: 400, wantCode: "invalid_verification_code"},
 		{name: "user.ErrEmailNotVerified", err: user.ErrEmailNotVerified, wantStatus: 403, wantCode: "email_not_verified"},
-		{name: "user.ErrUserSuspended", err: user.ErrUserSuspended, wantStatus: 403, wantCode: "user_suspended"},
+		{name: "user.ErrSuspended", err: user.ErrSuspended, wantStatus: 403, wantCode: "user_suspended"},
 		{name: "auth.ErrInvalidToken", err: auth.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
 		{name: "refreshtoken.ErrInvalidToken", err: refreshtoken.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
 		{name: "fiber.Error", err: fiber.NewError(fiber.StatusMethodNotAllowed, "method not allowed"), wantStatus: 405, wantCode: "http_error"},

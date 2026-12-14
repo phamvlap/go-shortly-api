@@ -35,7 +35,7 @@ func mapKindToHTTPStatus(kind apperrors.Kind) int {
 
 func mapDomainError(err error) (int, string, string, bool) {
 	switch {
-	case errors.Is(err, user.ErrUserNotFound), errors.Is(err, refreshtoken.ErrNotFound), errors.Is(err, verificationcode.ErrNotFound), errors.Is(err, url.ErrURLNotFound):
+	case errors.Is(err, user.ErrNotFound), errors.Is(err, refreshtoken.ErrNotFound), errors.Is(err, verificationcode.ErrNotFound), errors.Is(err, url.ErrNotFound):
 		return fiber.StatusNotFound, "not_found", err.Error(), true
 
 	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists), errors.Is(err, url.ErrShortCodeAlreadyExists):
@@ -50,7 +50,7 @@ func mapDomainError(err error) (int, string, string, bool) {
 	case errors.Is(err, user.ErrEmailNotVerified):
 		return fiber.StatusForbidden, "email_not_verified", err.Error(), true
 
-	case errors.Is(err, user.ErrUserSuspended):
+	case errors.Is(err, user.ErrSuspended):
 		return fiber.StatusForbidden, "user_suspended", err.Error(), true
 
 	case errors.Is(err, verificationcode.ErrExpiredOrUsed):

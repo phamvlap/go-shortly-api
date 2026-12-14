@@ -41,14 +41,14 @@ func (m *AuthMiddleware) Authenticate() fiber.Handler {
 
 		userEntity, err := m.userRepository.FindByID(c.Context(), principal.UserID)
 		if err != nil {
-			if errors.Is(err, user.ErrUserNotFound) {
+			if errors.Is(err, user.ErrNotFound) {
 				return apperrors.UnauthorizedError("unauthorized", "invalid token", err)
 			}
 			return err
 		}
 
 		if userEntity.IsSuspended() {
-			return user.ErrUserSuspended
+			return user.ErrSuspended
 		}
 
 		if !userEntity.IsEmailVerified() {

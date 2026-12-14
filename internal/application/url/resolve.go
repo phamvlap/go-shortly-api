@@ -53,7 +53,7 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 			slog.WarnContext(ctx, "URL cache get failed, falling back to database", "short_code", input.ShortCode, "error", err)
 		} else {
 			if cacheResult == ports.CacheNotFoundSentinel {
-				return "", url.ErrURLNotFound
+				return "", url.ErrNotFound
 			}
 
 			if cacheResult == ports.CacheHit && urlEntity != nil {
@@ -68,7 +68,7 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 
 		urlEntity, dbErr := uc.urlRepository.GetByShortCode(dbCtx, input.ShortCode)
 		if dbErr != nil {
-			if errors.Is(dbErr, url.ErrURLNotFound) {
+			if errors.Is(dbErr, url.ErrNotFound) {
 				// Cache the not found result to prevent future database lookups
 				uc.cacheNotFound(dbCtx, input.ShortCode)
 			}
@@ -78,7 +78,7 @@ func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput)
 		now := time.Now().UTC()
 		if urlEntity.IsExpired(now) || urlEntity.IsDisabled() {
 			uc.cacheNotFound(dbCtx, input.ShortCode)
-			return nil, url.ErrURLNotFound
+			return nil, url.ErrNotFound
 		}
 
 		// Cache the resolved URL with TTL capped to ExpiresAt
@@ -105,12 +105,12 @@ func (uc *ResolveURLUseCase) handleResolvedURL(ctx context.Context, entity *url.
 
 	// Check if the URL is expired
 	if entity.IsExpired(now) {
-		return "", url.ErrURLNotFound
+		return "", url.ErrNotFound
 	}
 
 	// Check if the URL is disabled
 	if entity.IsDisabled() {
-		return "", url.ErrURLNotFound
+		return "", url.ErrNotFound
 	}
 
 	// Track the click asynchronously (non-blocking, never errors)

@@ -227,7 +227,7 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 	})
 
 	if err != nil {
-		if errors.Is(err, url.ErrURLNotFound) {
+		if errors.Is(err, url.ErrNotFound) {
 			return c.Status(fiber.StatusNotFound).SendString("URL not found or has expired")
 		}
 		slog.ErrorContext(

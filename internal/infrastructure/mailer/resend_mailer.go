@@ -9,7 +9,7 @@ import (
 	"github.com/resend/resend-go/v4"
 )
 
-type ResendMailer struct {
+type Resend struct {
 	client        *resend.Client
 	fromEmail     string
 	emailTemplate *template.Template
@@ -18,26 +18,26 @@ type ResendMailer struct {
 //go:embed templates/*.html
 var templateFS embed.FS
 
-func NewResendMailer(apiKey string, fromEmail string) (*ResendMailer, error) {
+func NewResend(apiKey string, fromEmail string) (*Resend, error) {
 	emailTemplate, err := template.ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
 
-	return &ResendMailer{
+	return &Resend{
 		client:        resend.NewClient(apiKey),
 		fromEmail:     fromEmail,
 		emailTemplate: emailTemplate,
 	}, nil
 }
 
-var _ Mailer = (*ResendMailer)(nil)
+var _ Mailer = (*Resend)(nil)
 
 type verificationEmailData struct {
 	Token string
 }
 
-func (m *ResendMailer) SendRegistrationVerificationEmail(ctx context.Context, email string, token string) error {
+func (m *Resend) SendRegistrationVerificationEmail(ctx context.Context, email string, token string) error {
 	data := verificationEmailData{
 		Token: token,
 	}

@@ -65,7 +65,7 @@ func (r *fakeUserRepo) FindByID(context.Context, uuid.UUID) (*user.User, error) 
 		return nil, r.findByIDErr
 	}
 	if r.user == nil {
-		return nil, user.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return r.user, nil
 }
@@ -76,7 +76,7 @@ func (r *fakeUserRepo) FindByEmail(_ context.Context, email string) (*user.User,
 		return nil, r.findByEmailErr
 	}
 	if r.user == nil {
-		return nil, user.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return r.user, nil
 }
@@ -132,9 +132,9 @@ func (r *fakeVerificationCodeRepo) InvalidatePreviousActiveCodes(context.Context
 }
 
 type fakePasswordHasher struct {
-	hashErr        error
-	compareErr     error
-	compareCalled  int
+	hashErr             error
+	compareErr          error
+	compareCalled       int
 	lastCompareHash     string
 	lastComparePassword string
 }

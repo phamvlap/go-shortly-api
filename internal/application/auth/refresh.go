@@ -98,14 +98,14 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 
 		userEntity, err := uc.userRepository.FindByID(txCtx, curRefreshToken.UserID)
 		if err != nil {
-			if errors.Is(err, user.ErrUserNotFound) {
+			if errors.Is(err, user.ErrNotFound) {
 				return refreshtoken.ErrInvalidToken
 			}
 			return err
 		}
 
 		if userEntity.IsSuspended() {
-			return user.ErrUserSuspended
+			return user.ErrSuspended
 		}
 
 		if !userEntity.IsEmailVerified() {

@@ -28,11 +28,11 @@ func (stubTxManager) WithinTransaction(ctx context.Context, fn func(context.Cont
 }
 
 type stubUserRepo struct {
-	users      map[string]*user.User
-	byID       map[uuid.UUID]*user.User
-	exists     bool
-	createErr  error
-	findErr    error
+	users     map[string]*user.User
+	byID      map[uuid.UUID]*user.User
+	exists    bool
+	createErr error
+	findErr   error
 }
 
 func (r *stubUserRepo) Create(_ context.Context, u *user.User) error {
@@ -52,7 +52,7 @@ func (r *stubUserRepo) FindByID(_ context.Context, id uuid.UUID) (*user.User, er
 	if u, ok := r.byID[id]; ok {
 		return u, nil
 	}
-	return nil, user.ErrUserNotFound
+	return nil, user.ErrNotFound
 }
 func (r *stubUserRepo) FindByEmail(_ context.Context, email string) (*user.User, error) {
 	if r.findErr != nil {
@@ -60,7 +60,7 @@ func (r *stubUserRepo) FindByEmail(_ context.Context, email string) (*user.User,
 	}
 	u, ok := r.users[email]
 	if !ok {
-		return nil, user.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return u, nil
 }

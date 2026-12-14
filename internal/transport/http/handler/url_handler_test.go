@@ -45,19 +45,19 @@ func (s *stubURLRepo) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.
 	if s.getByIDFn != nil {
 		return s.getByIDFn(ctx, userID, urlID)
 	}
-	return nil, domainurl.ErrURLNotFound
+	return nil, domainurl.ErrNotFound
 }
 func (s *stubURLRepo) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error) {
 	if s.deleteFn != nil {
 		return s.deleteFn(ctx, userID, urlID)
 	}
-	return "", domainurl.ErrURLNotFound
+	return "", domainurl.ErrNotFound
 }
 func (s *stubURLRepo) GetByShortCode(ctx context.Context, shortCode string) (*domainurl.URL, error) {
 	if s.resolveFn != nil {
 		return s.resolveFn(ctx, shortCode)
 	}
-	return nil, domainurl.ErrURLNotFound
+	return nil, domainurl.ErrNotFound
 }
 
 type noopURLCache struct{}
@@ -166,7 +166,7 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 	})
 
 	t.Run("returns 404 plain text when URL is not found", func(t *testing.T) {
-		repo := &stubURLRepo{resolveFn: func(context.Context, string) (*domainurl.URL, error) { return nil, domainurl.ErrURLNotFound }}
+		repo := &stubURLRepo{resolveFn: func(context.Context, string) (*domainurl.URL, error) { return nil, domainurl.ErrNotFound }}
 		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))
 		app := fiber.New()
 		app.Get("/:code", h.ResolveURL)
@@ -219,13 +219,13 @@ func TestURLHandler_CRUD(t *testing.T) {
 			if uID == userID && id == urlID {
 				return sample, nil
 			}
-			return nil, domainurl.ErrURLNotFound
+			return nil, domainurl.ErrNotFound
 		},
 		deleteFn: func(_ context.Context, uID, id uuid.UUID) (string, error) {
 			if uID == userID && id == urlID {
 				return sample.ShortCode, nil
 			}
-			return "", domainurl.ErrURLNotFound
+			return "", domainurl.ErrNotFound
 		},
 	}
 

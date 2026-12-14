@@ -132,7 +132,7 @@ func TestRefreshUseCase_Execute(t *testing.T) {
 			wantErr error
 		}{
 			{name: "missing user", u: nil, wantErr: refreshtoken.ErrInvalidToken},
-			{name: "suspended user", u: suspended, wantErr: user.ErrUserSuspended},
+			{name: "suspended user", u: suspended, wantErr: user.ErrSuspended},
 			{name: "unverified user", u: unverified, wantErr: user.ErrEmailNotVerified},
 		}
 		for _, tc := range cases {

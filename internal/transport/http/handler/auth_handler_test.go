@@ -105,7 +105,7 @@ type stubJWT struct{}
 
 func (stubJWT) Issue(uuid.UUID) (*ports.AccessToken, error) {
 	now := time.Now().UTC()
-	return &ports.AccessToken{AccessToken: "jwt-tok", ExpiresIn: 900, IssuedAt: now.Unix(), ExpiresAt: now.Add(15 * time.Minute).Unix()}, nil
+	return &ports.AccessToken{Token: "jwt-tok", ExpiresIn: 900, IssuedAt: now.Unix(), ExpiresAt: now.Add(15 * time.Minute).Unix()}, nil
 }
 func (stubJWT) Verify(string) (*ports.Principal, error) { return nil, nil }
 

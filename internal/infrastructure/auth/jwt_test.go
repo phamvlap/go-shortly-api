@@ -24,7 +24,7 @@ func TestJWTAuth_Issue(t *testing.T) {
 	}
 	after := time.Now().UTC().Add(time.Second)
 
-	if token.AccessToken == "" {
+	if token.Token == "" {
 		t.Fatal("expected non-empty access token")
 	}
 	if token.ExpiresIn != int64((15 * time.Minute).Seconds()) {
@@ -38,7 +38,7 @@ func TestJWTAuth_Issue(t *testing.T) {
 	}
 
 	var claims Claims
-	parsed, err := jwt.ParseWithClaims(token.AccessToken, &claims, func(*jwt.Token) (any, error) {
+	parsed, err := jwt.ParseWithClaims(token.Token, &claims, func(*jwt.Token) (any, error) {
 		return secret, nil
 	})
 	if err != nil {
@@ -72,7 +72,7 @@ func TestJWTAuth_Verify(t *testing.T) {
 	}
 
 	t.Run("valid token returns principal", func(t *testing.T) {
-		principal, err := jwtAuth.Verify(validTok.AccessToken)
+		principal, err := jwtAuth.Verify(validTok.Token)
 		if err != nil {
 			t.Fatalf("unexpected verify error: %v", err)
 		}

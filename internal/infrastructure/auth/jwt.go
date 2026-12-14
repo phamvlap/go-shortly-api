@@ -43,10 +43,10 @@ func (j *JWTAuth) Issue(userID uuid.UUID) (*ports.AccessToken, error) {
 	}
 
 	return &ports.AccessToken{
-		AccessToken: signedToken,
-		ExpiresIn:   int64(j.accessTokenTTL.Seconds()),
-		IssuedAt:    now.Unix(),
-		ExpiresAt:   exp.Unix(),
+		Token:     signedToken,
+		ExpiresIn: int64(j.accessTokenTTL.Seconds()),
+		IssuedAt:  now.Unix(),
+		ExpiresAt: exp.Unix(),
 	}, nil
 }
 

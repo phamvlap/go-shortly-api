@@ -123,7 +123,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, input LoginInput) (*LoginOu
 
 	// Return the login output
 	return &LoginOutput{
-		AccessToken:           accessToken.AccessToken,
+		AccessToken:           accessToken.Token,
 		RefreshToken:          rawRefreshToken,
 		ExpiresIn:             accessToken.ExpiresIn,
 		IssuedAt:              accessToken.IssuedAt,

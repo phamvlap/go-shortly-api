@@ -180,10 +180,10 @@ func (j *fakeJWTAuth) Issue(uuid.UUID) (*ports.AccessToken, error) {
 	}
 	now := time.Now().UTC()
 	return &ports.AccessToken{
-		AccessToken: "access-token",
-		ExpiresIn:   900,
-		IssuedAt:    now.Unix(),
-		ExpiresAt:   now.Add(15 * time.Minute).Unix(),
+		Token:     "access-token",
+		ExpiresIn: 900,
+		IssuedAt:  now.Unix(),
+		ExpiresAt: now.Add(15 * time.Minute).Unix(),
 	}, nil
 }
 

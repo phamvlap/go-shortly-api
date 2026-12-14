@@ -149,7 +149,7 @@ func (uc *RefreshUseCase) Execute(ctx context.Context, input RefreshInput) (*Ref
 	}
 
 	return &RefreshOutput{
-		AccessToken:           accessToken.AccessToken,
+		AccessToken:           accessToken.Token,
 		RefreshToken:          newRaw,
 		ExpiresIn:             accessToken.ExpiresIn,
 		IssuedAt:              accessToken.IssuedAt,

@@ -73,7 +73,7 @@ func (a AppConfig) IsProduction() bool {
 type DatabaseConfig struct {
 	Host     string
 	Port     string
-	UserName string
+	Username string
 	Password string
 	Name     string
 	SSLMode  string
@@ -88,7 +88,7 @@ type RedisConfig struct {
 	TLSEnabled bool
 }
 
-func (c RedisConfig) GetAddress() string {
+func (c RedisConfig) Address() string {
 	return fmt.Sprintf("%s:%s", c.Host, c.Port)
 }
 
@@ -151,7 +151,7 @@ func Load() (*Config, error) {
 		DB: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),
 			Port:     getEnv("DB_PORT", "5432"),
-			UserName: getEnv("DB_USERNAME", "postgres"),
+			Username: getEnv("DB_USERNAME", "postgres"),
 			Password: getEnv("DB_PASSWORD", "password"),
 			Name:     getEnv("DB_NAME", "shortly"),
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),

@@ -327,10 +327,10 @@ func TestEnvHelpers(t *testing.T) {
 	}
 }
 
-func TestRedisConfig_GetAddress(t *testing.T) {
-	got := (RedisConfig{Host: "127.0.0.1", Port: "6379"}).GetAddress()
+func TestRedisConfig_Address(t *testing.T) {
+	got := (RedisConfig{Host: "127.0.0.1", Port: "6379"}).Address()
 	if got != "127.0.0.1:6379" {
-		t.Fatalf("GetAddress() = %q, want 127.0.0.1:6379", got)
+		t.Fatalf("Address() = %q, want 127.0.0.1:6379", got)
 	}
 }
 

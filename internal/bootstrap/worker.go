@@ -34,7 +34,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 	gormDB, err := postgres.NewConnection(
 		cfg.DB.Host,
 		cfg.DB.Port,
-		cfg.DB.UserName,
+		cfg.DB.Username,
 		cfg.DB.Password,
 		cfg.DB.Name,
 		cfg.DB.SSLMode,
@@ -71,7 +71,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 	clickHandler := worker.NewClickHandler(recordBatchUseCase, ensurePartitionsUseCase)
 
 	redisOpt := queue.NewRedisClientOpt(
-		cfg.Redis.GetAddress(),
+		cfg.Redis.Address(),
 		cfg.Redis.Username,
 		cfg.Redis.Password,
 		cfg.Redis.DB,

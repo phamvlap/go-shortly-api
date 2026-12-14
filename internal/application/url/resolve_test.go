@@ -60,6 +60,7 @@ func (s *spyURLCache) SetNotFound(context.Context, string, time.Duration) error 
 	return err
 }
 func (s *spyURLCache) Delete(context.Context, string) error { return nil }
+func (s *spyURLCache) Close()                               {}
 
 type spyClickTracker struct {
 	mu     sync.Mutex

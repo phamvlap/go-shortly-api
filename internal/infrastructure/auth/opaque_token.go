@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 )
 
 const (
@@ -11,6 +13,8 @@ const (
 )
 
 type OpaqueTokenGenerator struct{}
+
+var _ ports.OpaqueTokenGenerator = (*OpaqueTokenGenerator)(nil)
 
 func NewOpaqueTokenGenerator() *OpaqueTokenGenerator {
 	return &OpaqueTokenGenerator{}

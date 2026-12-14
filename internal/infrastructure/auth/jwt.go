@@ -16,6 +16,8 @@ type JWTAuth struct {
 	accessTokenTTL time.Duration
 }
 
+var _ ports.JWTAuth = (*JWTAuth)(nil)
+
 func NewJWTAuth(secretKey []byte, issuer, audience string, accessTokenTTL time.Duration) *JWTAuth {
 	return &JWTAuth{
 		secretKey:      bytes.Clone(secretKey),
@@ -30,12 +32,14 @@ func (j *JWTAuth) Issue(userID uuid.UUID) (*ports.AccessToken, error) {
 	exp := now.Add(j.accessTokenTTL)
 
 	c := Claims{
-		Subject:   userID.String(),
-		Issuer:    j.issuer,
-		Audience:  []string{j.audience},
-		ExpiresAt: jwt.NewNumericDate(exp),
-		IssuedAt:  jwt.NewNumericDate(now),
-		NotBefore: jwt.NewNumericDate(now),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID.String(),
+			Issuer:    j.issuer,
+			Audience:  []string{j.audience},
+			ExpiresAt: jwt.NewNumericDate(exp),
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
+		},
 	}
 	signedToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(j.secretKey)
 	if err != nil {

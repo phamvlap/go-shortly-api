@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
@@ -16,6 +17,8 @@ import (
 type VerificationCodeRepository struct {
 	db *gorm.DB
 }
+
+var _ ports.VerificationCodeRepository = (*VerificationCodeRepository)(nil)
 
 func NewVerificationCodeRepository(db *gorm.DB) *VerificationCodeRepository {
 	return &VerificationCodeRepository{db: db}

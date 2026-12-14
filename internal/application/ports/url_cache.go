@@ -20,4 +20,5 @@ type URLCache interface {
 	Set(ctx context.Context, shortCode string, entity *url.URL, ttl time.Duration) error
 	SetNotFound(ctx context.Context, shortCode string, ttl time.Duration) error
 	Delete(ctx context.Context, shortCode string) error
+	Close()
 }

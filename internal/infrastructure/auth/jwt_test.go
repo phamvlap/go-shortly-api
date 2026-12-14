@@ -93,12 +93,14 @@ func TestJWTAuth_Verify(t *testing.T) {
 	now := time.Now().UTC()
 	baseClaims := func() Claims {
 		return Claims{
-			Subject:   userID.String(),
-			Issuer:    "shortly-api",
-			Audience:  []string{"shortly-clients"},
-			ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
-			IssuedAt:  jwt.NewNumericDate(now),
-			NotBefore: jwt.NewNumericDate(now),
+			RegisteredClaims: jwt.RegisteredClaims{
+				Subject:   userID.String(),
+				Issuer:    "shortly-api",
+				Audience:  []string{"shortly-clients"},
+				ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
+				IssuedAt:  jwt.NewNumericDate(now),
+				NotBefore: jwt.NewNumericDate(now),
+			},
 		}
 	}
 

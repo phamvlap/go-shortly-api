@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
@@ -17,6 +18,8 @@ import (
 type UserRepository struct {
 	db *gorm.DB
 }
+
+var _ ports.UserRepository = (*UserRepository)(nil)
 
 func NewUserRepository(db *gorm.DB) *UserRepository {
 	return &UserRepository{db: db}

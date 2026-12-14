@@ -68,6 +68,7 @@ func (noopURLCache) Get(context.Context, string) (*domainurl.URL, ports.CacheRes
 func (noopURLCache) Set(context.Context, string, *domainurl.URL, time.Duration) error { return nil }
 func (noopURLCache) SetNotFound(context.Context, string, time.Duration) error         { return nil }
 func (noopURLCache) Delete(context.Context, string) error                             { return nil }
+func (noopURLCache) Close()                                                           {}
 
 type captureClickTracker struct {
 	events []ports.RawClick

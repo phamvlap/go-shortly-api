@@ -34,6 +34,8 @@ type MultiTierURLCache struct {
 	l1TTL       time.Duration
 }
 
+var _ ports.URLCache = (*MultiTierURLCache)(nil)
+
 func NewMultiTierURLCache(client *redis.Client, l1TTL time.Duration) (*MultiTierURLCache, error) {
 	l1Cache, err := ristretto.NewCache(&ristretto.Config[string, l1Entry]{
 		NumCounters:        defaultL1NumCounters,

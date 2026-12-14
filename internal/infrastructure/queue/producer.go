@@ -13,6 +13,8 @@ type Producer struct {
 	client *asynq.Client
 }
 
+var _ ports.TaskProducer = (*Producer)(nil)
+
 func NewProducer(client *asynq.Client) *Producer {
 	return &Producer{client: client}
 }

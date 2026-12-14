@@ -61,6 +61,7 @@ func (s *stubURLCache) Delete(_ context.Context, shortCode string) error {
 	s.deletedCodes = append(s.deletedCodes, shortCode)
 	return s.deleteErr
 }
+func (s *stubURLCache) Close() {}
 
 func TestDeleteURLUseCase_Execute(t *testing.T) {
 	userID := uuid.New()

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"gorm.io/gorm"
 )
 
@@ -13,6 +14,8 @@ type txContextKey struct{}
 type GormTransactionManager struct {
 	db *gorm.DB
 }
+
+var _ ports.TransactionManager = (*GormTransactionManager)(nil)
 
 // NewGormTransactionManager creates a GormTransactionManager backed by the given GORM DB pool.
 func NewGormTransactionManager(db *gorm.DB) *GormTransactionManager {

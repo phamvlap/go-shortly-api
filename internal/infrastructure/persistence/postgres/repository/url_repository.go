@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/mapper"
 	"github.com/phamvlap/shortly-api/internal/infrastructure/persistence/postgres/model"
@@ -16,6 +17,8 @@ import (
 type URLRepository struct {
 	db *gorm.DB
 }
+
+var _ ports.URLRepository = (*URLRepository)(nil)
 
 func NewURLRepository(db *gorm.DB) *URLRepository {
 	return &URLRepository{

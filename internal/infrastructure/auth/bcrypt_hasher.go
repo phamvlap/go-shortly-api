@@ -1,10 +1,15 @@
 package auth
 
-import "golang.org/x/crypto/bcrypt"
+import (
+	"github.com/phamvlap/shortly-api/internal/application/ports"
+	"golang.org/x/crypto/bcrypt"
+)
 
 type BcryptHasher struct {
 	cost int
 }
+
+var _ ports.PasswordHasher = (*BcryptHasher)(nil)
 
 func NewBcryptHasher() *BcryptHasher {
 	return &BcryptHasher{cost: bcrypt.DefaultCost}

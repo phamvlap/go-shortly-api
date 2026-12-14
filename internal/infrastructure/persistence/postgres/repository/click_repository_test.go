@@ -21,28 +21,28 @@ func TestBuildClickBatchParams(t *testing.T) {
 	hash := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 
 	params := buildClickBatchParams([]analytics.ClickEvent{
-		{
-			EventID:      humanID,
-			URLID:        urlID,
-			OccurredAt:   t1,
-			ReferrerHost: "google.com",
-			CountryCode:  "",
-			DeviceType:   analytics.DeviceTypeDesktop,
-			Browser:      "Chrome",
-			IsBot:        false,
-			VisitorHash:  hash,
-		},
-		{
-			EventID:      botID,
-			URLID:        urlID,
-			OccurredAt:   t2,
-			ReferrerHost: "",
-			CountryCode:  "",
-			DeviceType:   analytics.DeviceTypeBot,
-			Browser:      "",
-			IsBot:        true,
-			VisitorHash:  hash, // must be forced nil for bots
-		},
+		analytics.NewClickEvent(
+			humanID,
+			urlID,
+			t1,
+			"google.com",
+			"",
+			analytics.DeviceTypeDesktop,
+			"Chrome",
+			false,
+			hash,
+		),
+		analytics.NewClickEvent(
+			botID,
+			urlID,
+			t2,
+			"",
+			"",
+			analytics.DeviceTypeBot,
+			"",
+			true,
+			hash, // cleared by NewClickEvent for bots
+		),
 	})
 
 	if len(params.eventIDs) != 2 {

@@ -60,27 +60,21 @@ func (uc *RecordClickBatchUseCase) Execute(ctx context.Context, items []ClickBat
 		}
 
 		isBot := parsed.IsBot || domainanalytics.IsBotUserAgent(item.UserAgent)
-		deviceType := domainanalytics.NormalizeDeviceType(parsed.DeviceType)
-		browser := domainanalytics.NormalizeBrowser(parsed.Browser)
-		visitorHash := item.VisitorHash
-
 		if isBot {
-			deviceType = domainanalytics.DeviceTypeBot
-			visitorHash = nil
 			botCount++
 		}
 
-		events = append(events, domainanalytics.ClickEvent{
-			EventID:      item.EventID,
-			URLID:        item.URLID,
-			OccurredAt:   item.OccurredAt.UTC(),
-			ReferrerHost: item.ReferrerHost,
-			CountryCode:  item.CountryCode,
-			DeviceType:   deviceType,
-			Browser:      browser,
-			IsBot:        isBot,
-			VisitorHash:  visitorHash,
-		})
+		events = append(events, domainanalytics.NewClickEvent(
+			item.EventID,
+			item.URLID,
+			item.OccurredAt,
+			item.ReferrerHost,
+			item.CountryCode,
+			parsed.DeviceType,
+			parsed.Browser,
+			isBot,
+			item.VisitorHash,
+		))
 	}
 
 	if err := uc.clickRepo.RecordBatch(ctx, events); err != nil {

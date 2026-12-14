@@ -31,7 +31,45 @@ type ClickEvent struct {
 	VisitorHash  []byte
 }
 
+// NewClickEvent constructs a normalized ClickEvent, enforcing domain invariants
+// (UTC timestamp, canonical DeviceType/Browser, and bot DeviceType/VisitorHash rules) in one place.
+func NewClickEvent(
+	eventID uuid.UUID,
+	urlID uuid.UUID,
+	occurredAt time.Time,
+	referrerHost string,
+	countryCode string,
+	deviceType DeviceType,
+	browser string,
+	isBot bool,
+	visitorHash []byte,
+) ClickEvent {
+	dt := NormalizeDeviceType(deviceType)
+	b := NormalizeBrowser(browser)
+	if isBot {
+		dt = DeviceTypeBot
+		visitorHash = nil
+	}
+
+	return ClickEvent{
+		EventID:      eventID,
+		URLID:        urlID,
+		OccurredAt:   occurredAt.UTC(),
+		ReferrerHost: referrerHost,
+		CountryCode:  countryCode,
+		DeviceType:   dt,
+		Browser:      b,
+		IsBot:        isBot,
+		VisitorHash:  visitorHash,
+	}
+}
+
 func NormalizeDeviceType(dt DeviceType) DeviceType {
+	switch dt {
+	case DeviceTypeDesktop, DeviceTypeMobile, DeviceTypeTablet, DeviceTypeBot, DeviceTypeUnknown:
+		return dt
+	}
+
 	switch DeviceType(strings.ToLower(strings.TrimSpace(string(dt)))) {
 	case DeviceTypeDesktop:
 		return DeviceTypeDesktop

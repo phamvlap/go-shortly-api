@@ -79,11 +79,11 @@ func buildClickBatchParams(events []analytics.ClickEvent) clickBatchParams {
 		params.occurredAts[i] = pgtype.Timestamptz{Time: e.OccurredAt.UTC(), Valid: true}
 		params.referrerHosts[i] = pgtype.Text{String: e.ReferrerHost, Valid: e.ReferrerHost != ""}
 		params.countryCodes[i] = pgtype.Text{String: e.CountryCode, Valid: e.CountryCode != ""}
-		params.deviceTypes[i] = string(analytics.NormalizeDeviceType(e.DeviceType))
-		params.browsers[i] = analytics.NormalizeBrowser(e.Browser)
+		params.deviceTypes[i] = string(e.DeviceType)
+		params.browsers[i] = e.Browser
 		params.isBots[i] = e.IsBot
 
-		if !e.IsBot && len(e.VisitorHash) > 0 {
+		if len(e.VisitorHash) > 0 {
 			params.visitorHashes[i] = e.VisitorHash
 		}
 	}

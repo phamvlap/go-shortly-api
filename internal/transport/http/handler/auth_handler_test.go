@@ -92,8 +92,8 @@ func (r *stubCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID,
 
 type stubHasher struct{ compareErr error }
 
-func (stubHasher) Hash(pw string) (string, error)    { return "hash:" + pw, nil }
-func (h stubHasher) Compare(string, string) error    { return h.compareErr }
+func (h stubHasher) Hash(pw string) (string, error) { return "hash:" + pw, nil }
+func (h stubHasher) Compare(string, string) error   { return h.compareErr }
 
 type stubProducer struct{ err error }
 

@@ -18,6 +18,6 @@ func (h *BcryptHasher) Hash(password string) (string, error) {
 	return string(hashedPassword), nil
 }
 
-func (g *BcryptHasher) Compare(hashedPassword string, password string) error {
+func (h *BcryptHasher) Compare(hashedPassword string, password string) error {
 	return bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password))
 }

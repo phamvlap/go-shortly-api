@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/utils/v2"
 	"github.com/google/uuid"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
@@ -221,7 +220,7 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 
 	originalURL, err := h.resolveURLUseCase.Execute(c.Context(), appurl.ResolveURLInput{
 		ShortCode:    shortCode,
-		IPAddress:    utils.CopyString(c.IP()),
+		IPAddress:    strings.Clone(c.IP()),
 		UserAgent:    string(c.Request().Header.UserAgent()),
 		Referer:      string(c.Request().Header.Referer()),
 		SkipTracking: shouldSkipClickTracking(c),

@@ -20,6 +20,7 @@ import (
 
 const partitionEnsureCronSpec = "0 0 * * *" // Daily at 00:00 UTC
 
+// Worker owns the Asynq server, cron scheduler, and database connection for background jobs.
 type Worker struct {
 	server           *asynq.Server
 	scheduler        *asynq.Scheduler
@@ -31,6 +32,7 @@ type Worker struct {
 
 // NewWorker wires Postgres, mailer, Asynq Server, and Asynq Scheduler for cmd/worker.
 func NewWorker(cfg *config.Config) (*Worker, error) {
+	// Connect to Postgres and close the pool if subsequent worker setup fails.
 	gormDB, err := postgres.NewConnection(
 		cfg.DB.Host,
 		cfg.DB.Port,
@@ -55,6 +57,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 		}
 	}()
 
+	// Initialize external services, analytics use cases, and worker task handlers.
 	emailService, err := mailer.NewResendMailer(
 		cfg.Resend.APIKey,
 		cfg.Resend.FromEmail,
@@ -70,6 +73,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 	emailHandler := worker.NewEmailHandler(emailService)
 	clickHandler := worker.NewClickHandler(recordBatchUseCase, ensurePartitionsUseCase)
 
+	// Configure Asynq server with weighted priority queues and register task routes.
 	redisOpt := queue.NewRedisClientOpt(
 		cfg.Redis.Address(),
 		cfg.Redis.Username,
@@ -95,6 +99,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 	mux.HandleFunc(queue.TypeClickBatch, clickHandler.HandleClickBatchTask)
 	mux.HandleFunc(queue.TypePartitionEnsure, clickHandler.HandlePartitionEnsureTask)
 
+	// Configure Asynq cron scheduler for daily partition maintenance.
 	scheduler := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{
 		Location: time.UTC,
 	})
@@ -129,6 +134,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		}
 	}()
 
+	// Ensure current and upcoming click_events partitions exist before processing jobs.
 	startupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	if err := w.ensurePartitions.Execute(startupCtx, time.Now().UTC()); err != nil {
 		cancel()
@@ -140,6 +146,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		cancel()
 	}
 
+	// Start cron scheduler and task server, then block until context cancellation.
 	if err := w.scheduler.Start(); err != nil {
 		return fmt.Errorf("start asynq scheduler: %w", err)
 	}

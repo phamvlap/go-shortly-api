@@ -27,6 +27,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 )
 
+// infraDeps holds low-level external client connections owned by the API process.
 type infraDeps struct {
 	gormDB      *gorm.DB
 	sqlDB       *sql.DB
@@ -34,6 +35,7 @@ type infraDeps struct {
 	asynqClient *asynq.Client
 }
 
+// close releases all initialized infrastructure connections in reverse dependency order.
 func (d *infraDeps) close() {
 	if d.asynqClient != nil {
 		if err := d.asynqClient.Close(); err != nil {
@@ -52,6 +54,7 @@ func (d *infraDeps) close() {
 	}
 }
 
+// repoDeps groups Postgres repositories and transaction management.
 type repoDeps struct {
 	txManager        *repository.GormTransactionManager
 	user             *repository.UserRepository
@@ -60,6 +63,7 @@ type repoDeps struct {
 	url              *repository.URLRepository
 }
 
+// serviceDeps groups infrastructure-backed services (auth, queue, cache, analytics).
 type serviceDeps struct {
 	passwordHasher       *infraauth.BcryptHasher
 	jwtAuth              *infraauth.JWTAuth
@@ -71,6 +75,7 @@ type serviceDeps struct {
 
 // NewAPI wires infrastructure, repositories, services, and HTTP handlers into a Fiber app.
 func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
+	// Connect to external infrastructure with automatic rollback if wiring fails.
 	infra, err := initInfra(cfg)
 	if err != nil {
 		return nil, nil, err
@@ -84,6 +89,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 		}
 	}()
 
+	// Wire repositories and services, then upgrade cleanup to flush buffers before closing connections.
 	repos := initRepositories(infra.gormDB)
 	services, err := initServices(cfg, infra)
 	if err != nil {
@@ -101,6 +107,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 		infra.close()
 	}
 
+	// Build HTTP handlers and assemble the Fiber server.
 	authHandler, err := buildAuthHandler(cfg, repos, services)
 	if err != nil {
 		return nil, nil, err
@@ -124,6 +131,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 	return app, cleanup, nil
 }
 
+// initInfra connects to Postgres, Redis, and Asynq, closing any partial connections on error.
 func initInfra(cfg *config.Config) (*infraDeps, error) {
 	deps := &infraDeps{}
 	success := false
@@ -133,6 +141,7 @@ func initInfra(cfg *config.Config) (*infraDeps, error) {
 		}
 	}()
 
+	// Connect to Postgres and extract the underlying sql.DB handle for health checks and shutdown.
 	gormDB, err := postgres.NewConnection(
 		cfg.DB.Host,
 		cfg.DB.Port,
@@ -152,6 +161,7 @@ func initInfra(cfg *config.Config) (*infraDeps, error) {
 	}
 	deps.sqlDB = sqlDB
 
+	// Connect to Redis for caching and health checks.
 	redisClient, err := infraredis.NewClient(
 		cfg.Redis.Address(),
 		cfg.Redis.Password,
@@ -164,6 +174,7 @@ func initInfra(cfg *config.Config) (*infraDeps, error) {
 	}
 	deps.redisClient = redisClient
 
+	// Initialize Asynq client for enqueueing background tasks.
 	deps.asynqClient = queue.NewClient(
 		cfg.Redis.Address(),
 		cfg.Redis.Username,
@@ -176,6 +187,7 @@ func initInfra(cfg *config.Config) (*infraDeps, error) {
 	return deps, nil
 }
 
+// initRepositories constructs Postgres repositories and the GORM transaction manager.
 func initRepositories(db *gorm.DB) *repoDeps {
 	return &repoDeps{
 		txManager:        repository.NewGormTransactionManager(db),
@@ -186,12 +198,15 @@ func initRepositories(db *gorm.DB) *repoDeps {
 	}
 }
 
+// initServices constructs caches, click tracker (when enabled), auth helpers, and task producer.
 func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
+	// Initialize two-tier (in-memory L1 + Redis L2) URL cache.
 	urlCache, err := infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute)
 	if err != nil {
 		return nil, fmt.Errorf("init url cache: %w", err)
 	}
 
+	// Start async click micro-batcher only when click tracking is enabled.
 	var clickTracker *queue.ClickTracker
 	if cfg.Click.Enabled {
 		clickTracker = queue.NewClickTracker(
@@ -223,6 +238,7 @@ func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
 	}, nil
 }
 
+// buildHealthHandler wires Postgres and Redis ping probes into HealthHandler.
 func buildHealthHandler(infra *infraDeps) *handler.HealthHandler {
 	return handler.NewHealthHandler(
 		func(ctx context.Context) error {
@@ -234,6 +250,7 @@ func buildHealthHandler(infra *infraDeps) *handler.HealthHandler {
 	)
 }
 
+// buildAuthHandler wires authentication use cases into AuthHandler.
 func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps) (*handler.AuthHandler, error) {
 	getStartedUseCase := auth.NewGetStartedUseCase(repos.user)
 	registerUseCase := auth.NewRegisterUseCase(
@@ -293,10 +310,12 @@ func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps
 	), nil
 }
 
+// buildProfileHandler wires profile use cases into ProfileHandler.
 func buildProfileHandler(repos *repoDeps) *handler.ProfileHandler {
 	return handler.NewProfileHandler(profile.NewGetProfileUseCase(repos.user))
 }
 
+// buildURLHandler wires URL management and redirect resolution use cases into URLHandler.
 func buildURLHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps) *handler.URLHandler {
 	var clickTracker ports.ClickTracker
 	if services.clickTracker != nil {

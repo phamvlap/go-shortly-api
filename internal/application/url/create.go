@@ -16,10 +16,9 @@ import (
 )
 
 const (
-	defaultShortCodeLength = 7
-	defaultTTL             = 7 * 24 * time.Hour
-	maxRetries             = 5
-	maxOriginalURLLength   = 2048
+	defaultTTL           = 7 * 24 * time.Hour
+	maxRetries           = 5
+	maxOriginalURLLength = 2048
 )
 
 type CreateURLInput struct {
@@ -64,7 +63,7 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input CreateURLInput) (
 		}
 
 		// Generate a random short code
-		shortCode, err := random.GenerateRandomBase62String(defaultShortCodeLength)
+		shortCode, err := random.GenerateFromCharset(url.ShortCodeAlphabet, url.DefaultShortCodeLength)
 		if err != nil {
 			return nil, err
 		}

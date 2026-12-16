@@ -83,7 +83,7 @@ func TestResolveURLUseCase_Execute_RejectsInvalidShortCodes(t *testing.T) {
 		{name: "robots", code: "robots.txt"},
 		{name: "hyphenated path", code: "wp-admin"},
 		{name: "spaces", code: "abc 123"},
-		{name: "exceeds max length", code: strings.Repeat("a", maxShortCodeLength+1)},
+		{name: "exceeds max length", code: strings.Repeat("a", domainurl.MaxShortCodeLength+1)},
 	}
 
 	for _, tc := range invalidCodes {
@@ -303,7 +303,7 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 			getResult: ports.CacheHit,
 			getEntity: &domainurl.URL{
 				ID:          urlID,
-				ShortCode:   strings.Repeat("A", maxShortCodeLength),
+				ShortCode:   strings.Repeat("A", domainurl.MaxShortCodeLength),
 				OriginalURL: "https://cached.example.com",
 				Status:      domainurl.StatusActive,
 			},
@@ -312,7 +312,7 @@ func TestResolveURLUseCase_Execute_CacheHitsAndDBPaths(t *testing.T) {
 		uc := NewResolveURLUseCase(repo, cache, tracker)
 
 		got, err := uc.Execute(context.Background(), ResolveURLInput{
-			ShortCode: strings.Repeat("A", maxShortCodeLength),
+			ShortCode: strings.Repeat("A", domainurl.MaxShortCodeLength),
 			IPAddress: "203.0.113.5",
 			UserAgent: "Mozilla/5.0",
 			Referer:   "https://ref.example.org",

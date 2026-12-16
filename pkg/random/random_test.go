@@ -90,3 +90,43 @@ func TestGenerateRandomBase62String(t *testing.T) {
 		}
 	})
 }
+
+func TestGenerateFromCharset(t *testing.T) {
+	t.Run("custom charset", func(t *testing.T) {
+		custom := "ABC123"
+		got, err := GenerateFromCharset(custom, 20)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(got) != 20 {
+			t.Fatalf("expected length 20, got %d", len(got))
+		}
+		for _, r := range got {
+			if !strings.ContainsRune(custom, r) {
+				t.Fatalf("unexpected char %q in %q", r, got)
+			}
+		}
+	})
+
+	t.Run("empty charset returns error when length > 0", func(t *testing.T) {
+		if _, err := GenerateFromCharset("", 5); err == nil {
+			t.Fatal("expected error for empty charset")
+		}
+	})
+
+	t.Run("negative length returns error", func(t *testing.T) {
+		if _, err := GenerateFromCharset("abc", -1); err == nil {
+			t.Fatal("expected error for negative length")
+		}
+	})
+
+	t.Run("zero length returns empty string", func(t *testing.T) {
+		got, err := GenerateFromCharset("abc", 0)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got != "" {
+			t.Fatalf("expected empty string, got %q", got)
+		}
+	})
+}

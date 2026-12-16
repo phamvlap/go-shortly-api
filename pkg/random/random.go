@@ -11,7 +11,17 @@ const (
 	base62Charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 )
 
-func GenerateRandomString(prefix string, length int) (string, error) {
+func GenerateFromCharset(charset string, length int) (string, error) {
+	if length < 0 {
+		return "", fmt.Errorf("invalid length: %d", length)
+	}
+	if length == 0 {
+		return "", nil
+	}
+	if len(charset) == 0 {
+		return "", fmt.Errorf("charset must not be empty")
+	}
+
 	bytes := make([]byte, length)
 	charsetLength := big.NewInt(int64(len(charset)))
 
@@ -25,22 +35,18 @@ func GenerateRandomString(prefix string, length int) (string, error) {
 		bytes[i] = charset[idx.Int64()]
 	}
 
-	return prefix + string(bytes), nil
+	return string(bytes), nil
+}
+
+func GenerateRandomString(prefix string, length int) (string, error) {
+	suffix, err := GenerateFromCharset(charset, length)
+	if err != nil {
+		return "", err
+	}
+
+	return prefix + suffix, nil
 }
 
 func GenerateRandomBase62String(length int) (string, error) {
-	bytes := make([]byte, length)
-	charsetLength := big.NewInt(int64(len(base62Charset)))
-
-	for i := range length {
-		idx, err := rand.Int(rand.Reader, charsetLength)
-
-		if err != nil {
-			return "", fmt.Errorf("failed to generate random index: %w", err)
-		}
-
-		bytes[i] = base62Charset[idx.Int64()]
-	}
-
-	return string(bytes), nil
+	return GenerateFromCharset(base62Charset, length)
 }

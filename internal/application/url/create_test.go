@@ -137,8 +137,8 @@ func TestCreateURLUseCase_Execute_RetriesAndErrors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(got.ShortCode) != defaultShortCodeLength || got.ExpiresAt == nil {
-			t.Fatalf("expected 7-char code and expiration, got %+v", got)
+		if len(got.ShortCode) != domainurl.DefaultShortCodeLength || !domainurl.IsValidShortCode(got.ShortCode) || got.ExpiresAt == nil {
+			t.Fatalf("expected valid %d-char code and expiration, got %+v", domainurl.DefaultShortCodeLength, got)
 		}
 
 		_, err = uc.Execute(context.Background(), CreateURLInput{

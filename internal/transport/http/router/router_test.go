@@ -14,10 +14,10 @@ import (
 
 func validDeps() Dependencies {
 	return Dependencies{
-		AppConfig:      config.AppConfig{BaseURL: "https://short.ly"},
-		SwaggerConfig:  config.SwaggerConfig{Enabled: false},
-		HealthHandler:  handler.NewHealthHandler(func(context.Context) error { return nil }, func(context.Context) error { return nil }),
-		AuthHandler:    handler.NewAuthHandler(nil, nil, nil, nil, nil, nil, nil),
+		AppConfig:        config.AppConfig{BaseURL: "https://short.ly"},
+		SwaggerConfig:    config.SwaggerConfig{Enabled: false},
+		HealthHandler:    handler.NewHealthHandler(func(context.Context) error { return nil }, func(context.Context) error { return nil }),
+		AuthHandler:      handler.NewAuthHandler(nil, nil, nil, nil, nil, nil, nil),
 		ProfileHandler:   handler.NewProfileHandler(nil),
 		URLHandler:       handler.NewURLHandler("https://short.ly", nil, nil, nil, nil, nil),
 		AnalyticsHandler: handler.NewAnalyticsHandler(nil),

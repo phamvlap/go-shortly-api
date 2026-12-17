@@ -16,10 +16,10 @@ import (
 )
 
 type spyClickRepository struct {
-	recorded      [][]domainanalytics.ClickEvent
-	recordErr     error
-	ensureCalled  bool
-	ensureErr     error
+	recorded     [][]domainanalytics.ClickEvent
+	recordErr    error
+	ensureCalled bool
+	ensureErr    error
 }
 
 func (s *spyClickRepository) RecordBatch(_ context.Context, events []domainanalytics.ClickEvent) error {

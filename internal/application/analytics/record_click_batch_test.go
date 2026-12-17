@@ -12,11 +12,11 @@ import (
 )
 
 type spyClickRepo struct {
-	recorded       [][]domainanalytics.ClickEvent
-	recordErr      error
-	ensuredNow     time.Time
-	ensuredMonths  int
-	ensureErr      error
+	recorded      [][]domainanalytics.ClickEvent
+	recordErr     error
+	ensuredNow    time.Time
+	ensuredMonths int
+	ensureErr     error
 }
 
 func (s *spyClickRepo) RecordBatch(_ context.Context, events []domainanalytics.ClickEvent) error {
@@ -47,12 +47,12 @@ func (s stubUAParser) Parse(ua string) ports.ParsedUserAgent {
 
 type spyMetrics struct {
 	ports.NoopClickMetrics
-	bots             int
-	processObserved  int
+	bots            int
+	processObserved int
 }
 
-func (m *spyMetrics) IncBot(n int)                           { m.bots += n }
-func (m *spyMetrics) ObserveProcessDuration(time.Duration)   { m.processObserved++ }
+func (m *spyMetrics) IncBot(n int)                         { m.bots += n }
+func (m *spyMetrics) ObserveProcessDuration(time.Duration) { m.processObserved++ }
 
 func TestRecordClickBatchUseCase_Execute(t *testing.T) {
 	t.Run("classifies humans and bots, nulls bot visitor_hash, and records metrics", func(t *testing.T) {

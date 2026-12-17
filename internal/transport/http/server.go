@@ -19,6 +19,7 @@ func NewServer(
 	authHandler *handler.AuthHandler,
 	profileHandler *handler.ProfileHandler,
 	urlHandler *handler.URLHandler,
+	analyticsHandler *handler.AnalyticsHandler,
 	authMiddleware *middleware.AuthMiddleware,
 ) *fiber.App {
 	fiberCfg := fiber.Config{
@@ -46,13 +47,14 @@ func NewServer(
 
 	// Register routes
 	router.Register(app, router.Dependencies{
-		AppConfig:      appCfg,
-		SwaggerConfig:  swaggerCfg,
-		HealthHandler:  healthHandler,
-		AuthHandler:    authHandler,
-		ProfileHandler: profileHandler,
-		URLHandler:     urlHandler,
-		AuthMiddleware: authMiddleware,
+		AppConfig:        appCfg,
+		SwaggerConfig:    swaggerCfg,
+		HealthHandler:    healthHandler,
+		AuthHandler:      authHandler,
+		ProfileHandler:   profileHandler,
+		URLHandler:       urlHandler,
+		AnalyticsHandler: analyticsHandler,
+		AuthMiddleware:   authMiddleware,
 	})
 
 	return app

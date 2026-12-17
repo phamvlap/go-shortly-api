@@ -13,13 +13,14 @@ import (
 // Dependencies holds the configuration, handlers, and middleware required to
 // wire all HTTP routes on the Fiber application.
 type Dependencies struct {
-	AppConfig      config.AppConfig
-	SwaggerConfig  config.SwaggerConfig
-	HealthHandler  *handler.HealthHandler
-	AuthHandler    *handler.AuthHandler
-	ProfileHandler *handler.ProfileHandler
-	URLHandler     *handler.URLHandler
-	AuthMiddleware *middleware.AuthMiddleware
+	AppConfig        config.AppConfig
+	SwaggerConfig    config.SwaggerConfig
+	HealthHandler    *handler.HealthHandler
+	AuthHandler      *handler.AuthHandler
+	ProfileHandler   *handler.ProfileHandler
+	URLHandler       *handler.URLHandler
+	AnalyticsHandler *handler.AnalyticsHandler
+	AuthMiddleware   *middleware.AuthMiddleware
 }
 
 func (d Dependencies) validate() {
@@ -32,6 +33,8 @@ func (d Dependencies) validate() {
 		panic(fmt.Errorf("router.Register: ProfileHandler must not be nil"))
 	case d.URLHandler == nil:
 		panic(fmt.Errorf("router.Register: URLHandler must not be nil"))
+	case d.AnalyticsHandler == nil:
+		panic(fmt.Errorf("router.Register: AnalyticsHandler must not be nil"))
 	case d.AuthMiddleware == nil:
 		panic(fmt.Errorf("router.Register: AuthMiddleware must not be nil"))
 	}
@@ -74,6 +77,7 @@ func registerV1Routes(app *fiber.App, deps Dependencies) {
 	protected := v1.Group("", deps.AuthMiddleware.Authenticate())
 	registerProfileRoutes(protected, deps.ProfileHandler)
 	registerURLRoutes(protected, deps.URLHandler)
+	registerAnalyticsRoutes(protected, deps.AnalyticsHandler)
 }
 
 func registerAuthRoutes(v1 fiber.Router, h *handler.AuthHandler) {
@@ -98,6 +102,11 @@ func registerURLRoutes(protected fiber.Router, h *handler.URLHandler) {
 	urls.Get("", h.ListURLs)
 	urls.Get("/:id", h.GetURLDetails)
 	urls.Delete("/:id", h.DeleteURL)
+}
+
+func registerAnalyticsRoutes(protected fiber.Router, h *handler.AnalyticsHandler) {
+	urls := protected.Group("/urls/:id/analytics")
+	urls.Get("/overview", h.GetURLOverview)
 }
 
 func registerRedirectRoutes(app *fiber.App, h *handler.URLHandler) {

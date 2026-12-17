@@ -35,6 +35,10 @@ func (s *spyClickRepository) EnsurePartitions(_ context.Context, _ time.Time, _ 
 	return s.ensureErr
 }
 
+func (s *spyClickRepository) GetOverview(_ context.Context, urlID uuid.UUID) (*domainanalytics.Overview, error) {
+	return domainanalytics.NewOverview(urlID, 0, nil, nil), nil
+}
+
 func TestClickHandler_HandleClickBatchTask(t *testing.T) {
 	t.Run("processes valid v1 payload", func(t *testing.T) {
 		repo := &spyClickRepository{}

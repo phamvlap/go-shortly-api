@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/domain/analytics"
@@ -35,6 +36,16 @@ SELECT * FROM unnest(
 	$9::bytea[]
 )
 ON CONFLICT (event_id, occurred_at) DO NOTHING
+`
+
+const selectOverviewSQL = `
+SELECT
+	COUNT(*)::bigint AS total_clicks,
+	MIN(occurred_at) AS first_click_event_occurred_at,
+	MAX(occurred_at) AS last_click_event_occurred_at
+FROM click_events
+WHERE url_id = $1
+  AND NOT is_bot
 `
 
 type ClickRepository struct {
@@ -157,4 +168,24 @@ func (r *ClickRepository) EnsurePartitions(ctx context.Context, now time.Time, m
 		}
 	}
 	return nil
+}
+
+type overviewRow struct {
+	TotalClicks               int64      `gorm:"column:total_clicks"`
+	FirstClickEventOccurredAt *time.Time `gorm:"column:first_click_event_occurred_at"`
+	LastClickEventOccurredAt  *time.Time `gorm:"column:last_click_event_occurred_at"`
+}
+
+func (r *ClickRepository) GetOverview(ctx context.Context, urlID uuid.UUID) (*analytics.Overview, error) {
+	var row overviewRow
+	if err := dbFromContext(ctx, r.db).WithContext(ctx).Raw(selectOverviewSQL, urlID).Scan(&row).Error; err != nil {
+		return nil, err
+	}
+
+	return analytics.NewOverview(
+		urlID,
+		row.TotalClicks,
+		row.FirstClickEventOccurredAt,
+		row.LastClickEventOccurredAt,
+	), nil
 }

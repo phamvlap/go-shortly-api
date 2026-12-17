@@ -33,6 +33,10 @@ func (s *spyClickRepo) EnsurePartitions(_ context.Context, now time.Time, months
 	return s.ensureErr
 }
 
+func (s *spyClickRepo) GetOverview(_ context.Context, urlID uuid.UUID) (*domainanalytics.Overview, error) {
+	return domainanalytics.NewOverview(urlID, 0, nil, nil), nil
+}
+
 type stubUAParser struct {
 	fn func(string) ports.ParsedUserAgent
 }

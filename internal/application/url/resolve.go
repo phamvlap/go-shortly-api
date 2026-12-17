@@ -43,7 +43,7 @@ func NewResolveURLUseCase(urlRepository ports.URLRepository, urlCache ports.URLC
 
 func (uc *ResolveURLUseCase) Execute(ctx context.Context, input ResolveURLInput) (string, error) {
 	if !url.IsValidShortCode(input.ShortCode) {
-		return "", url.ErrURLNotFound
+		return "", url.ErrNotFound
 	}
 
 	// Check the cache first

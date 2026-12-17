@@ -62,7 +62,7 @@ func TestAnalyticsHandler_GetURLOverview(t *testing.T) {
 				if uID == userID && id == urlID {
 					return &domainurl.URL{ID: urlID, UserID: userID}, nil
 				}
-				return nil, domainurl.ErrURLNotFound
+				return nil, domainurl.ErrNotFound
 			},
 		}
 		clickRepo := &stubClickRepo{

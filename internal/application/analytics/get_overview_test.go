@@ -23,13 +23,13 @@ func (s *stubURLRepo) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.
 	if s.getByIDFn != nil {
 		return s.getByIDFn(ctx, userID, urlID)
 	}
-	return nil, domainurl.ErrURLNotFound
+	return nil, domainurl.ErrNotFound
 }
 func (s *stubURLRepo) Delete(context.Context, uuid.UUID, uuid.UUID) (string, error) {
-	return "", domainurl.ErrURLNotFound
+	return "", domainurl.ErrNotFound
 }
 func (s *stubURLRepo) GetByShortCode(context.Context, string) (*domainurl.URL, error) {
-	return nil, domainurl.ErrURLNotFound
+	return nil, domainurl.ErrNotFound
 }
 
 type stubClickRepo struct {
@@ -107,18 +107,18 @@ func TestGetOverviewUseCase_Execute(t *testing.T) {
 		}
 	})
 
-	t.Run("returns ErrURLNotFound and skips analytics query when URL is missing or not owned", func(t *testing.T) {
+	t.Run("returns ErrNotFound and skips analytics query when URL is missing or not owned", func(t *testing.T) {
 		urlRepo := &stubURLRepo{
 			getByIDFn: func(context.Context, uuid.UUID, uuid.UUID) (*domainurl.URL, error) {
-				return nil, domainurl.ErrURLNotFound
+				return nil, domainurl.ErrNotFound
 			},
 		}
 		clickRepo := &stubClickRepo{}
 
 		uc := NewGetOverviewUseCase(urlRepo, clickRepo)
 		got, err := uc.Execute(context.Background(), GetOverviewInput{UserID: userID, URLID: urlID})
-		if !errors.Is(err, domainurl.ErrURLNotFound) {
-			t.Fatalf("expected ErrURLNotFound, got %v", err)
+		if !errors.Is(err, domainurl.ErrNotFound) {
+			t.Fatalf("expected ErrNotFound, got %v", err)
 		}
 		if got != nil {
 			t.Fatalf("expected nil overview on error, got %+v", got)

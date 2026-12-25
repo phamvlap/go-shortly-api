@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	domainanalytics "github.com/phamvlap/shortly-api/internal/domain/analytics"
 	domainurl "github.com/phamvlap/shortly-api/internal/domain/url"
 )
@@ -16,7 +17,7 @@ type stubURLRepo struct {
 }
 
 func (s *stubURLRepo) Save(context.Context, *domainurl.URL) error { return nil }
-func (s *stubURLRepo) List(context.Context, uuid.UUID, int, int) ([]*domainurl.URL, int64, error) {
+func (s *stubURLRepo) List(context.Context, uuid.UUID, ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 	return nil, 0, nil
 }
 func (s *stubURLRepo) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error) {

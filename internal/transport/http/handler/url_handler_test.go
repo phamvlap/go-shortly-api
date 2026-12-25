@@ -24,7 +24,7 @@ import (
 
 type stubURLRepo struct {
 	saveFn             func(ctx context.Context, entity *domainurl.URL) error
-	listFn             func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
+	listFn             func(ctx context.Context, userID uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error)
 	getByIDFn          func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
 	getByIDForUpdateFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
 	updateFn           func(ctx context.Context, entity *domainurl.URL, replaceTags bool) error
@@ -38,9 +38,9 @@ func (s *stubURLRepo) Save(ctx context.Context, entity *domainurl.URL) error {
 	}
 	return nil
 }
-func (s *stubURLRepo) List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error) {
+func (s *stubURLRepo) List(ctx context.Context, userID uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 	if s.listFn != nil {
-		return s.listFn(ctx, userID, offset, limit)
+		return s.listFn(ctx, userID, filter)
 	}
 	return nil, 0, nil
 }
@@ -245,8 +245,10 @@ func TestURLHandler_CRUD(t *testing.T) {
 		},
 	}
 
+	var lastListFilter ports.ListURLsFilter
 	repo := &stubURLRepo{
-		listFn: func(context.Context, uuid.UUID, int, int) ([]*domainurl.URL, int64, error) {
+		listFn: func(_ context.Context, _ uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
+			lastListFilter = filter
 			return []*domainurl.URL{sample}, 1, nil
 		},
 		getByIDFn: func(_ context.Context, uID, id uuid.UUID) (*domainurl.URL, error) {
@@ -364,8 +366,8 @@ func TestURLHandler_CRUD(t *testing.T) {
 		}
 	})
 
-	t.Run("ListURLs 200 returns paginated items with short_url", func(t *testing.T) {
-		resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/urls?page=1&page_size=10", nil))
+	t.Run("ListURLs 200 forwards q, status, has_expiration, expiration_status, tag_id, sort and returns 400 on invalid filters", func(t *testing.T) {
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/urls?page=1&page_size=10&q=launch&status=active&has_expiration=true&expiration_status=expired&tag_id="+tagID.String()+"&sort=created_at:asc", nil))
 		if err != nil {
 			t.Fatalf("app.Test failed: %v", err)
 		}
@@ -373,12 +375,31 @@ func TestURLHandler_CRUD(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
 		}
+		if lastListFilter.Query != "launch" || lastListFilter.Status == nil || *lastListFilter.Status != domainurl.StatusActive ||
+			lastListFilter.HasExpiration == nil || !*lastListFilter.HasExpiration ||
+			lastListFilter.ExpirationStatus != "expired" ||
+			lastListFilter.TagID == nil || *lastListFilter.TagID != tagID || lastListFilter.Sort != "created_at:asc" {
+			t.Fatalf("unexpected list filter: %+v", lastListFilter)
+		}
 		var page pagination.PageNumberResponse[*response.URLResponse]
 		if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
 			t.Fatalf("decode failed: %v", err)
 		}
 		if len(page.Items) != 1 || page.Items[0].ShortURL != "https://short.ly/abc1234" || page.Items[0].Title == nil || *page.Items[0].Title != title || len(page.Items[0].Tags) != 1 || page.Meta.TotalItems != 1 {
 			t.Fatalf("unexpected paginated response: %+v", page)
+		}
+
+		for _, badQuery := range []string{
+			"/urls?tag_id=not-a-uuid",
+			"/urls?status=expired",
+			"/urls?expiration_status=invalid",
+			"/urls?sort=unknown:asc",
+		} {
+			r, _ := app.Test(httptest.NewRequest(http.MethodGet, badQuery, nil))
+			r.Body.Close()
+			if r.StatusCode != http.StatusBadRequest {
+				t.Fatalf("%s: expected 400, got %d", badQuery, r.StatusCode)
+			}
 		}
 	})
 

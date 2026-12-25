@@ -16,6 +16,16 @@ import (
 	"github.com/phamvlap/shortly-api/pkg/pagination"
 )
 
+type listURLsQueryParams struct {
+	pagination.PageNumberParams
+	Query            string `query:"q"`
+	Status           string `query:"status"`
+	HasExpiration    *bool  `query:"has_expiration"`
+	ExpirationStatus string `query:"expiration_status"`
+	TagID            string `query:"tag_id"`
+	Sort             string `query:"sort"`
+}
+
 type URLHandler struct {
 	baseURL              string
 	createURLUseCase     *appurl.CreateURLUseCase
@@ -97,24 +107,46 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 }
 
 // @Summary		List short URLs
-// @Description	List short URLs for the authenticated user with pagination
+// @Description	List short URLs for the authenticated user with pagination, search, filtering, and sorting
 // @Tags			URL
 // @Security		BearerAuth
 // @Produce		json
-// @Param			page		query		int	false	"Page number"	default(1)
-// @Param			page_size	query		int	false	"Page size"		default(10)
-// @Success		200			{object}	response.PaginatedURLResponse
-// @Failure		400			{object}	response.ErrorResponse
-// @Failure		401			{object}	response.ErrorResponse
-// @Failure		500			{object}	response.ErrorResponse
+// @Param			page				query		int		false	"Page number"	default(1)
+// @Param			page_size			query		int		false	"Page size"		default(10)
+// @Param			q					query		string	false	"Search query (matches title, short_code, original_url)"
+// @Param			status				query		string	false	"Filter by status"	Enums(active, disabled)
+// @Param			has_expiration		query		bool	false	"Filter by whether an expiration timestamp is set"
+// @Param			expiration_status	query		string	false	"Filter by expiration status"	Enums(active, expired)
+// @Param			tag_id				query		string	false	"Filter by tag UUID"
+// @Param			sort				query		string	false	"Sort order"	Enums(created_at:desc, created_at:asc, updated_at:desc)	default(created_at:desc)
+// @Success		200					{object}	response.PaginatedURLResponse
+// @Failure		400					{object}	response.ErrorResponse
+// @Failure		401					{object}	response.ErrorResponse
+// @Failure		500					{object}	response.ErrorResponse
 // @Router			/api/v1/urls [get]
 func (h *URLHandler) ListURLs(c fiber.Ctx) error {
-	var params pagination.PageNumberParams
+	var params listURLsQueryParams
 	if err := c.Bind().Query(&params); err != nil {
 		return err
 	}
 
 	params.Sanitize()
+
+	var tagID *uuid.UUID
+	if rawTagID := strings.TrimSpace(params.TagID); rawTagID != "" {
+		parsed, err := uuid.Parse(rawTagID)
+		if err != nil {
+			return apperrors.ValidationError(
+				"invalid tag ID",
+				url.ErrInvalidTagIDs,
+				apperrors.FieldError{
+					Field:   "tag_id",
+					Message: "must be a valid UUID",
+				},
+			)
+		}
+		tagID = &parsed
+	}
 
 	principal, err := middleware.PrincipalFrom(c)
 	if err != nil {
@@ -122,9 +154,15 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 	}
 
 	urls, total, err := h.listURLsUseCase.Execute(c.Context(), appurl.ListURLsInput{
-		UserID:   principal.UserID,
-		Page:     params.Page,
-		PageSize: params.PageSize,
+		UserID:           principal.UserID,
+		Query:            params.Query,
+		Status:           params.Status,
+		HasExpiration:    params.HasExpiration,
+		ExpirationStatus: params.ExpirationStatus,
+		TagID:            tagID,
+		Sort:             params.Sort,
+		Page:             params.Page,
+		PageSize:         params.PageSize,
 	})
 
 	if err != nil {
@@ -137,7 +175,7 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 		items[i] = response.ToURLResponse(urlEntity, shortURL)
 	}
 
-	pageResponse := pagination.BuildPageNumberResponse(items, total, params, c.OriginalURL())
+	pageResponse := pagination.BuildPageNumberResponse(items, total, params.PageNumberParams, c.OriginalURL())
 
 	return c.Status(fiber.StatusOK).JSON(pageResponse)
 }

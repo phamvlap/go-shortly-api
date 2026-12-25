@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
+	"github.com/phamvlap/shortly-api/internal/application/ports"
 	domainurl "github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/pkg/pagination"
 )
@@ -45,14 +47,13 @@ func TestListURLsUseCase_Execute_SanitizesPagination(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var gotOffset, gotLimit int
+			var gotFilter ports.ListURLsFilter
 			repo := &stubURLRepository{
-				listFn: func(_ context.Context, gotUserID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error) {
+				listFn: func(_ context.Context, gotUserID uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 					if gotUserID != userID {
 						t.Fatalf("expected userID %s, got %s", userID, gotUserID)
 					}
-					gotOffset = offset
-					gotLimit = limit
+					gotFilter = filter
 					return []*domainurl.URL{}, 0, nil
 				},
 			}
@@ -66,11 +67,91 @@ func TestListURLsUseCase_Execute_SanitizesPagination(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if gotOffset != tc.wantOffset || gotLimit != tc.wantLimit {
-				t.Fatalf("got (offset=%d, limit=%d), want (offset=%d, limit=%d)", gotOffset, gotLimit, tc.wantOffset, tc.wantLimit)
+			if gotFilter.Offset != tc.wantOffset || gotFilter.Limit != tc.wantLimit {
+				t.Fatalf("got (offset=%d, limit=%d), want (offset=%d, limit=%d)", gotFilter.Offset, gotFilter.Limit, tc.wantOffset, tc.wantLimit)
+			}
+			if gotFilter.Sort != SortCreatedAtDesc {
+				t.Fatalf("expected default sort %q, got %q", SortCreatedAtDesc, gotFilter.Sort)
 			}
 		})
 	}
+}
+
+func TestListURLsUseCase_Execute_FiltersAndValidation(t *testing.T) {
+	userID := uuid.New()
+
+	t.Run("forwards trimmed query, domain status, has_expiration, expiration_status, tag_id, and sort", func(t *testing.T) {
+		tagID := uuid.New()
+		hasExp := true
+		var gotFilter ports.ListURLsFilter
+		repo := &stubURLRepository{
+			listFn: func(_ context.Context, _ uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
+				gotFilter = filter
+				return []*domainurl.URL{}, 0, nil
+			},
+		}
+
+		_, _, err := NewListURLsUseCase(repo).Execute(context.Background(), ListURLsInput{
+			UserID:           userID,
+			Query:            "  launch  ",
+			Status:           "  DISABLED ",
+			HasExpiration:    &hasExp,
+			ExpirationStatus: "  ACTIVE ",
+			TagID:            &tagID,
+			Sort:             " UPDATED_AT:DESC ",
+			Page:             1,
+			PageSize:         10,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if gotFilter.Query != "launch" || gotFilter.Status == nil || *gotFilter.Status != domainurl.StatusDisabled ||
+			gotFilter.HasExpiration == nil || !*gotFilter.HasExpiration ||
+			gotFilter.ExpirationStatus != ExpirationStatusActive ||
+			gotFilter.TagID == nil || *gotFilter.TagID != tagID || gotFilter.Sort != SortUpdatedAtDesc {
+			t.Fatalf("unexpected filter: %+v", gotFilter)
+		}
+	})
+
+	t.Run("rejects invalid status filter (including expired)", func(t *testing.T) {
+		for _, bad := range []string{"archived", "expired"} {
+			_, _, err := NewListURLsUseCase(&stubURLRepository{}).Execute(context.Background(), ListURLsInput{
+				UserID: userID,
+				Status: bad,
+			})
+			if !errors.Is(err, domainurl.ErrInvalidStatus) {
+				t.Fatalf("status=%q: expected ErrInvalidStatus, got %v", bad, err)
+			}
+		}
+	})
+
+	t.Run("rejects invalid expiration_status filter", func(t *testing.T) {
+		_, _, err := NewListURLsUseCase(&stubURLRepository{}).Execute(context.Background(), ListURLsInput{
+			UserID:           userID,
+			ExpirationStatus: "soon",
+		})
+		appErr, ok := errors.AsType[*apperrors.AppError](err)
+		if !ok || appErr.Kind != apperrors.KindValidation {
+			t.Fatalf("expected validation AppError, got %v", err)
+		}
+		if len(appErr.Details) == 0 || appErr.Details[0].Field != "expiration_status" {
+			t.Fatalf("expected field error on expiration_status, got %+v", appErr.Details)
+		}
+	})
+
+	t.Run("rejects invalid sort parameter", func(t *testing.T) {
+		_, _, err := NewListURLsUseCase(&stubURLRepository{}).Execute(context.Background(), ListURLsInput{
+			UserID: userID,
+			Sort:   "clicks:desc",
+		})
+		appErr, ok := errors.AsType[*apperrors.AppError](err)
+		if !ok || appErr.Kind != apperrors.KindValidation {
+			t.Fatalf("expected validation AppError, got %v", err)
+		}
+		if len(appErr.Details) == 0 || appErr.Details[0].Field != "sort" {
+			t.Fatalf("expected field error on sort, got %+v", appErr.Details)
+		}
+	})
 }
 
 func TestListURLsUseCase_Execute_ResultsAndError(t *testing.T) {
@@ -81,7 +162,7 @@ func TestListURLsUseCase_Execute_ResultsAndError(t *testing.T) {
 			{ID: uuid.New(), UserID: userID, ShortCode: "aaa1111", OriginalURL: "https://a.example.com"},
 		}
 		repo := &stubURLRepository{
-			listFn: func(context.Context, uuid.UUID, int, int) ([]*domainurl.URL, int64, error) {
+			listFn: func(context.Context, uuid.UUID, ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 				return expected, 42, nil
 			},
 		}
@@ -97,7 +178,7 @@ func TestListURLsUseCase_Execute_ResultsAndError(t *testing.T) {
 	t.Run("propagates repository error", func(t *testing.T) {
 		dbErr := errors.New("db query failed")
 		repo := &stubURLRepository{
-			listFn: func(context.Context, uuid.UUID, int, int) ([]*domainurl.URL, int64, error) {
+			listFn: func(context.Context, uuid.UUID, ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 				return nil, 0, dbErr
 			},
 		}

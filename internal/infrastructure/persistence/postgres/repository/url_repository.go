@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -59,30 +61,68 @@ func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 	return nil
 }
 
-func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error) {
-	db := dbFromContext(ctx, r.db)
+func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, filter ports.ListURLsFilter) ([]*url.URL, int64, error) {
+	db := dbFromContext(ctx, r.db).WithContext(ctx)
 
-	// Build the base query to count total items and fetch paginated results
-	query := gorm.G[model.URLModel](db).Where("user_id = ?", userID)
+	query := db.Model(&model.URLModel{}).Where("user_id = ?", userID)
 
-	// Count total items for pagination metadata
-	total, err := query.Count(ctx, "id")
-	if err != nil {
+	if q := strings.TrimSpace(filter.Query); q != "" {
+		pattern := "%" + escapeLikePattern(q) + "%"
+		query = query.Where(
+			`(title ILIKE ? ESCAPE '\' OR short_code ILIKE ? ESCAPE '\' OR original_url ILIKE ? ESCAPE '\')`,
+			pattern,
+			pattern,
+			pattern,
+		)
+	}
+
+	if filter.Status != nil {
+		query = query.Where("status = ?", *filter.Status)
+	}
+
+	if filter.HasExpiration != nil {
+		if *filter.HasExpiration {
+			query = query.Where("expires_at IS NOT NULL")
+		} else {
+			query = query.Where("expires_at IS NULL")
+		}
+	}
+
+	now := time.Now().UTC()
+	switch filter.ExpirationStatus {
+	case "active":
+		query = query.Where("(expires_at IS NULL OR expires_at > ?)", now)
+	case "expired":
+		query = query.Where("expires_at IS NOT NULL AND expires_at <= ?", now)
+	}
+
+	if filter.TagID != nil {
+		subQuery := db.Model(&model.URLTagModel{}).
+			Select("url_tags.url_id").
+			Where("url_tags.tag_id = ?", *filter.TagID)
+		query = query.Where("id IN (?)", subQuery)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	// If there are no items, return an empty slice and total count of 0
 	if total == 0 {
 		return []*url.URL{}, 0, nil
 	}
 
-	// Fetch paginated results with offset and limit
-	urlModels, err := query.Offset(offset).Limit(limit).Order("created_at DESC, id DESC").Find(ctx)
-	if err != nil {
+	orderClause := resolveURLSortOrder(filter.Sort)
+
+	var urlModels []model.URLModel
+	if err := query.
+		Order(orderClause).
+		Offset(filter.Offset).
+		Limit(filter.Limit).
+		Find(&urlModels).Error; err != nil {
 		return nil, 0, err
 	}
 
-	// Map the URL models to URL entities
 	urlIDs := make([]uuid.UUID, len(urlModels))
 	urlEntities := make([]*url.URL, len(urlModels))
 	for i := range urlModels {
@@ -101,6 +141,26 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 	}
 
 	return urlEntities, total, nil
+}
+
+func escapeLikePattern(s string) string {
+	replacer := strings.NewReplacer(
+		`\`, `\\`,
+		`%`, `\%`,
+		`_`, `\_`,
+	)
+	return replacer.Replace(s)
+}
+
+func resolveURLSortOrder(sort string) string {
+	switch sort {
+	case "created_at:asc":
+		return "created_at ASC, id ASC"
+	case "updated_at:desc":
+		return "updated_at DESC, id DESC"
+	default:
+		return "created_at DESC, id DESC"
+	}
 }
 
 func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error) {

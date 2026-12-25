@@ -13,7 +13,7 @@ import (
 
 type stubURLRepository struct {
 	saveFn             func(ctx context.Context, entity *domainurl.URL) error
-	listFn             func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
+	listFn             func(ctx context.Context, userID uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error)
 	getByIDFn          func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
 	getByIDForUpdateFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
 	updateFn           func(ctx context.Context, entity *domainurl.URL, replaceTags bool) error
@@ -27,9 +27,9 @@ func (s *stubURLRepository) Save(ctx context.Context, entity *domainurl.URL) err
 	}
 	return nil
 }
-func (s *stubURLRepository) List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error) {
+func (s *stubURLRepository) List(ctx context.Context, userID uuid.UUID, filter ports.ListURLsFilter) ([]*domainurl.URL, int64, error) {
 	if s.listFn != nil {
-		return s.listFn(ctx, userID, offset, limit)
+		return s.listFn(ctx, userID, filter)
 	}
 	return nil, 0, nil
 }

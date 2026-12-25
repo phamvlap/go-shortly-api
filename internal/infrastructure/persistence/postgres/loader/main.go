@@ -15,6 +15,8 @@ func main() {
 		&model.VerificationCodeModel{},
 		&model.RefreshTokenModel{},
 		&model.URLModel{},
+		&model.TagModel{},
+		&model.URLTagModel{},
 	)
 
 	if err != nil {

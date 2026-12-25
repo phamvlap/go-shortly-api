@@ -1,4 +1,4 @@
-h1:FoJ8f2zkLAnlI20OS3+wdxttM5SEnVy0L5HJ8NI1u/U=
+h1:nglTMA5uvZu1KN/QiBJaKczmUp2oXvksFs9KR+WyeyM=
 20261111163108_create_users_table.sql h1:5pOjlbKSm2xJPtIcEMfQU4iCsbCb1G3hOCnDS4gesk8=
 20261112133139_add_is_superuser_and_email_veried_at_in_users.sql h1:LhINKPHmOdCN8K7m2PRdnn/nTeHCNHXNIszhqxu0sro=
 20261113153233_add_verification_codes_table.sql h1:ysqZZhJMXfeFlnIYjuo8E4gzq4Cs6SB+4rjyMStkRSM=
@@ -7,3 +7,4 @@ h1:FoJ8f2zkLAnlI20OS3+wdxttM5SEnVy0L5HJ8NI1u/U=
 20261128100414_add_status_in_users_table.sql h1:mb2yK7AaJJ/6sVZyUl7r76ge4H2CUdZWr0Fa9hJ8mas=
 20261205150900_update_urls_indexes.sql h1:g59q/nG02dsIFMpXrkQbAK89yz6o5mFB0Xrlg41o/wQ=
 20261210155308_create_click_events_table.sql h1:MEDwgfDwI708C+q2Xk8oBbMLI9RyQ3fHEUvHMZSwGDg=
+20261225023355_add_url_title_and_tags.sql h1:U2cEz99Rf8ZHy0ghtBKILy+W9/eh04YjesJnru00x6c=

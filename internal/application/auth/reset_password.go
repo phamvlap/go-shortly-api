@@ -80,29 +80,32 @@ func (uc *ResetPasswordUseCase) Execute(ctx context.Context, input ResetPassword
 		)
 		if err != nil {
 			if errors.Is(err, verificationcode.ErrNotFound) {
-				return verificationcode.ErrInvalidCode
+				return verificationcode.ErrInvalidResetToken
 			}
 			return err
 		}
 
 		if resetRecord.IsUsed() || resetRecord.IsExpired() {
-			return verificationcode.ErrExpiredOrUsed
+			return verificationcode.ErrResetTokenExpiredOrUsed
 		}
 
 		userEntity, err := uc.userRepository.FindByID(txCtx, resetRecord.UserID)
 		if err != nil {
 			if errors.Is(err, user.ErrNotFound) {
-				return verificationcode.ErrInvalidCode
+				return verificationcode.ErrInvalidResetToken
 			}
 			return err
 		}
 
 		if userEntity == nil || userEntity.IsSuspended() {
-			return verificationcode.ErrInvalidCode
+			return verificationcode.ErrInvalidResetToken
 		}
 
 		now := time.Now().UTC()
 		if err := uc.verificationCodeRepository.MarkAsUsed(txCtx, resetRecord.ID, now); err != nil {
+			if errors.Is(err, verificationcode.ErrExpiredOrUsed) {
+				return verificationcode.ErrResetTokenExpiredOrUsed
+			}
 			return err
 		}
 

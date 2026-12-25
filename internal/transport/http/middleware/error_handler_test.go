@@ -91,6 +91,8 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		{name: "user.ErrEmailAlreadyVerified", err: user.ErrEmailAlreadyVerified, wantStatus: 400, wantCode: "email_already_verified"},
 		{name: "verificationcode.ErrExpiredOrUsed", err: verificationcode.ErrExpiredOrUsed, wantStatus: 400, wantCode: "verification_code_expired"},
 		{name: "verificationcode.ErrInvalidCode", err: verificationcode.ErrInvalidCode, wantStatus: 400, wantCode: "invalid_verification_code"},
+		{name: "verificationcode.ErrInvalidResetToken", err: verificationcode.ErrInvalidResetToken, wantStatus: 400, wantCode: "invalid_reset_token"},
+		{name: "verificationcode.ErrResetTokenExpiredOrUsed", err: verificationcode.ErrResetTokenExpiredOrUsed, wantStatus: 400, wantCode: "reset_token_expired"},
 		{name: "user.ErrEmailNotVerified", err: user.ErrEmailNotVerified, wantStatus: 403, wantCode: "email_not_verified"},
 		{name: "user.ErrSuspended", err: user.ErrSuspended, wantStatus: 403, wantCode: "user_suspended"},
 		{name: "auth.ErrInvalidToken", err: auth.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},

@@ -41,7 +41,7 @@ func TestResetPasswordUseCase_Execute(t *testing.T) {
 		}
 	})
 
-	t.Run("returns ErrExpiredOrUsed for expired reset token", func(t *testing.T) {
+	t.Run("returns ErrResetTokenExpiredOrUsed for expired reset token", func(t *testing.T) {
 		u := mustNewVerifiedUser("alice@example.com")
 		expired, _ := verificationcode.NewOpaqueVerificationCode(u.ID, verificationcode.PurposePasswordResetToken, "hash", -time.Minute)
 
@@ -50,23 +50,23 @@ func TestResetPasswordUseCase_Execute(t *testing.T) {
 			ResetToken:  "expired-token",
 			NewPassword: "NewStrongPassword123!",
 		})
-		if !errors.Is(err, verificationcode.ErrExpiredOrUsed) {
-			t.Fatalf("expected ErrExpiredOrUsed, got %v", err)
+		if !errors.Is(err, verificationcode.ErrResetTokenExpiredOrUsed) {
+			t.Fatalf("expected ErrResetTokenExpiredOrUsed, got %v", err)
 		}
 	})
 
-	t.Run("returns ErrInvalidCode for unknown token or suspended user", func(t *testing.T) {
+	t.Run("returns ErrInvalidResetToken for unknown token or suspended user", func(t *testing.T) {
 		ucUnknown := NewResetPasswordUseCase(&fakeTxManager{}, &fakeUserRepo{}, &fakeVerificationCodeRepo{}, &fakeRefreshTokenRepo{}, &fakePasswordHasher{}, &fakeOpaqueTokenGenerator{})
-		if err := ucUnknown.Execute(context.Background(), ResetPasswordInput{ResetToken: "unknown", NewPassword: "NewStrongPassword123!"}); !errors.Is(err, verificationcode.ErrInvalidCode) {
-			t.Fatalf("expected ErrInvalidCode for unknown token, got %v", err)
+		if err := ucUnknown.Execute(context.Background(), ResetPasswordInput{ResetToken: "unknown", NewPassword: "NewStrongPassword123!"}); !errors.Is(err, verificationcode.ErrInvalidResetToken) {
+			t.Fatalf("expected ErrInvalidResetToken for unknown token, got %v", err)
 		}
 
 		suspended := mustNewVerifiedUser("sus@example.com")
 		suspended.Status = user.StatusSuspended
 		resetRecord, _ := verificationcode.NewOpaqueVerificationCode(suspended.ID, verificationcode.PurposePasswordResetToken, "hash", 15*time.Minute)
 		ucSuspended := NewResetPasswordUseCase(&fakeTxManager{}, &fakeUserRepo{user: suspended}, &fakeVerificationCodeRepo{byHash: resetRecord}, &fakeRefreshTokenRepo{}, &fakePasswordHasher{}, &fakeOpaqueTokenGenerator{})
-		if err := ucSuspended.Execute(context.Background(), ResetPasswordInput{ResetToken: "tok", NewPassword: "NewStrongPassword123!"}); !errors.Is(err, verificationcode.ErrInvalidCode) {
-			t.Fatalf("expected ErrInvalidCode for suspended user, got %v", err)
+		if err := ucSuspended.Execute(context.Background(), ResetPasswordInput{ResetToken: "tok", NewPassword: "NewStrongPassword123!"}); !errors.Is(err, verificationcode.ErrInvalidResetToken) {
+			t.Fatalf("expected ErrInvalidResetToken for suspended user, got %v", err)
 		}
 	})
 

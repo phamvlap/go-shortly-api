@@ -105,6 +105,7 @@ func registerURLRoutes(protected fiber.Router, h *handler.URLHandler) {
 	urls.Post("", h.CreateURL)
 	urls.Get("", h.ListURLs)
 	urls.Get("/:id", h.GetURLDetails)
+	urls.Patch("/:id", h.UpdateURL)
 	urls.Delete("/:id", h.DeleteURL)
 }
 

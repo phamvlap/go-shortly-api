@@ -25,6 +25,10 @@ func (s *stubURLRepo) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.
 	}
 	return nil, domainurl.ErrNotFound
 }
+func (s *stubURLRepo) GetByIDForUpdate(context.Context, uuid.UUID, uuid.UUID) (*domainurl.URL, error) {
+	return nil, domainurl.ErrNotFound
+}
+func (s *stubURLRepo) Update(context.Context, *domainurl.URL, bool) error { return nil }
 func (s *stubURLRepo) Delete(context.Context, uuid.UUID, uuid.UUID) (string, error) {
 	return "", domainurl.ErrNotFound
 }

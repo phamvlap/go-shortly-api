@@ -11,6 +11,8 @@ type URLRepository interface {
 	Save(ctx context.Context, entity *url.URL) error
 	List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error)
 	GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error)
+	GetByIDForUpdate(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error)
+	Update(ctx context.Context, entity *url.URL, replaceTags bool) error
 	Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error)
 	GetByShortCode(ctx context.Context, shortCode string) (*url.URL, error)
 }

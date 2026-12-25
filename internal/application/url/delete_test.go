@@ -12,11 +12,13 @@ import (
 )
 
 type stubURLRepository struct {
-	saveFn    func(ctx context.Context, entity *domainurl.URL) error
-	listFn    func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
-	getByIDFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
-	deleteFn  func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error)
-	resolveFn func(ctx context.Context, shortCode string) (*domainurl.URL, error)
+	saveFn             func(ctx context.Context, entity *domainurl.URL) error
+	listFn             func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
+	getByIDFn          func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
+	getByIDForUpdateFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
+	updateFn           func(ctx context.Context, entity *domainurl.URL, replaceTags bool) error
+	deleteFn           func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error)
+	resolveFn          func(ctx context.Context, shortCode string) (*domainurl.URL, error)
 }
 
 func (s *stubURLRepository) Save(ctx context.Context, entity *domainurl.URL) error {
@@ -36,6 +38,18 @@ func (s *stubURLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID
 		return s.getByIDFn(ctx, userID, urlID)
 	}
 	return nil, nil
+}
+func (s *stubURLRepository) GetByIDForUpdate(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error) {
+	if s.getByIDForUpdateFn != nil {
+		return s.getByIDForUpdateFn(ctx, userID, urlID)
+	}
+	return nil, nil
+}
+func (s *stubURLRepository) Update(ctx context.Context, entity *domainurl.URL, replaceTags bool) error {
+	if s.updateFn != nil {
+		return s.updateFn(ctx, entity, replaceTags)
+	}
+	return nil
 }
 func (s *stubURLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error) {
 	return s.deleteFn(ctx, userID, urlID)

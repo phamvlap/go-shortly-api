@@ -21,6 +21,7 @@ type URLHandler struct {
 	createURLUseCase     *appurl.CreateURLUseCase
 	listURLsUseCase      *appurl.ListURLsUseCase
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase
+	updateURLUseCase     *appurl.UpdateURLUseCase
 	deleteURLUseCase     *appurl.DeleteURLUseCase
 	resolveURLUseCase    *appurl.ResolveURLUseCase
 }
@@ -30,6 +31,7 @@ func NewURLHandler(
 	createURLUseCase *appurl.CreateURLUseCase,
 	listURLsUseCase *appurl.ListURLsUseCase,
 	getURLDetailsUseCase *appurl.GetURLDetailsUseCase,
+	updateURLUseCase *appurl.UpdateURLUseCase,
 	deleteURLUseCase *appurl.DeleteURLUseCase,
 	resolveURLUseCase *appurl.ResolveURLUseCase,
 ) *URLHandler {
@@ -38,6 +40,7 @@ func NewURLHandler(
 		createURLUseCase:     createURLUseCase,
 		listURLsUseCase:      listURLsUseCase,
 		getURLDetailsUseCase: getURLDetailsUseCase,
+		updateURLUseCase:     updateURLUseCase,
 		deleteURLUseCase:     deleteURLUseCase,
 		resolveURLUseCase:    resolveURLUseCase,
 	}
@@ -168,6 +171,109 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 		URLID:  urlID,
 	})
 
+	if err != nil {
+		return err
+	}
+
+	shortURL := h.buildShortURL(urlEntity.ShortCode)
+	return c.Status(fiber.StatusOK).JSON(response.ToURLResponse(urlEntity, shortURL))
+}
+
+// @Summary		Update a short URL
+// @Description	Partially update a short URL's destination, title, status, expiration, or tags for the authenticated user
+// @Tags			URL
+// @Security		BearerAuth
+// @Accept			json
+// @Produce		json
+// @Param			id					path		string						true	"URL ID"
+// @Param			updateURLRequest	body		request.UpdateURLRequest	true	"Update URL Request"
+// @Success		200					{object}	response.URLResponse
+// @Failure		400					{object}	response.ErrorResponse
+// @Failure		401					{object}	response.ErrorResponse
+// @Failure		404					{object}	response.ErrorResponse
+// @Failure		500					{object}	response.ErrorResponse
+// @Router			/api/v1/urls/{id} [patch]
+func (h *URLHandler) UpdateURL(c fiber.Ctx) error {
+	urlIDParam := c.Params("id")
+	urlID, err := uuid.Parse(urlIDParam)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid URL ID")
+	}
+
+	var body request.UpdateURLRequest
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	principal, err := middleware.PrincipalFrom(c)
+	if err != nil {
+		return err
+	}
+
+	input := appurl.UpdateURLInput{
+		UserID: principal.UserID,
+		URLID:  urlID,
+	}
+
+	if body.OriginalURL.Set {
+		if body.OriginalURL.Value == nil {
+			return apperrors.ValidationError(
+				"invalid original URL",
+				url.ErrInvalidOriginalURL,
+				apperrors.FieldError{
+					Field:   "original_url",
+					Message: "must not be null",
+				},
+			)
+		}
+		input.OriginalURL = body.OriginalURL.Value
+	}
+
+	if body.Title.Set {
+		input.TitleSet = true
+		input.Title = body.Title.Value
+	}
+
+	if body.Status.Set {
+		if body.Status.Value == nil {
+			return apperrors.ValidationError(
+				"invalid URL status",
+				url.ErrInvalidStatus,
+				apperrors.FieldError{
+					Field:   "status",
+					Message: "must not be null",
+				},
+			)
+		}
+		status := url.Status(*body.Status.Value)
+		input.Status = &status
+	}
+
+	if body.ExpiresAt.Set {
+		input.ExpiresAtSet = true
+		input.ExpiresAt = body.ExpiresAt.Value
+	}
+
+	if body.TagIDs.Set {
+		if body.TagIDs.Value == nil {
+			return apperrors.ValidationError(
+				"invalid tag IDs",
+				url.ErrInvalidTagIDs,
+				apperrors.FieldError{
+					Field:   "tag_ids",
+					Message: "must not be null",
+				},
+			)
+		}
+		tagIDs, err := parseTagIDs(*body.TagIDs.Value)
+		if err != nil {
+			return err
+		}
+		input.TagIDsSet = true
+		input.TagIDs = tagIDs
+	}
+
+	urlEntity, err := h.updateURLUseCase.Execute(c.Context(), input)
 	if err != nil {
 		return err
 	}

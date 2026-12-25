@@ -127,6 +127,76 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 	return urlEntity, nil
 }
 
+func (r *URLRepository) GetByIDForUpdate(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error) {
+	db := dbFromContext(ctx, r.db)
+
+	var urlModel model.URLModel
+	err := db.WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("user_id = ? AND id = ?", userID, urlID).
+		First(&urlModel).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, url.ErrNotFound
+		}
+		return nil, err
+	}
+
+	urlEntity := mapper.ToURLEntity(&urlModel)
+
+	tagsByURLID, err := r.loadTagsForURLs(ctx, db, []uuid.UUID{urlEntity.ID})
+	if err != nil {
+		return nil, err
+	}
+	if tags, ok := tagsByURLID[urlEntity.ID]; ok {
+		urlEntity.Tags = tags
+	}
+
+	return urlEntity, nil
+}
+
+func (r *URLRepository) Update(ctx context.Context, entity *url.URL, replaceTags bool) error {
+	db := dbFromContext(ctx, r.db).WithContext(ctx)
+
+	updates := map[string]any{
+		"original_url": entity.OriginalURL,
+		"title":        entity.Title,
+		"status":       entity.Status,
+		"expires_at":   entity.ExpiresAt,
+		"updated_at":   entity.UpdatedAt,
+	}
+
+	tx := db.Model(&model.URLModel{}).
+		Where("user_id = ? AND id = ?", entity.UserID, entity.ID).
+		Updates(updates)
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return url.ErrNotFound
+	}
+
+	if replaceTags {
+		if err := db.Where("url_id = ?", entity.ID).Delete(&model.URLTagModel{}).Error; err != nil {
+			return err
+		}
+		if len(entity.Tags) > 0 {
+			urlTags := make([]model.URLTagModel, len(entity.Tags))
+			for i, t := range entity.Tags {
+				urlTags[i] = model.URLTagModel{
+					URLID: entity.ID,
+					TagID: t.ID,
+				}
+			}
+			if err := db.Create(&urlTags).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
 func (r *URLRepository) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error) {
 	var deleted model.URLModel
 	tx := dbFromContext(ctx, r.db).WithContext(ctx).

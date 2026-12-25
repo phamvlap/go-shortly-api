@@ -23,11 +23,13 @@ import (
 )
 
 type stubURLRepo struct {
-	saveFn    func(ctx context.Context, entity *domainurl.URL) error
-	listFn    func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
-	getByIDFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
-	deleteFn  func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error)
-	resolveFn func(ctx context.Context, shortCode string) (*domainurl.URL, error)
+	saveFn             func(ctx context.Context, entity *domainurl.URL) error
+	listFn             func(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*domainurl.URL, int64, error)
+	getByIDFn          func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
+	getByIDForUpdateFn func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error)
+	updateFn           func(ctx context.Context, entity *domainurl.URL, replaceTags bool) error
+	deleteFn           func(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error)
+	resolveFn          func(ctx context.Context, shortCode string) (*domainurl.URL, error)
 }
 
 func (s *stubURLRepo) Save(ctx context.Context, entity *domainurl.URL) error {
@@ -47,6 +49,18 @@ func (s *stubURLRepo) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.
 		return s.getByIDFn(ctx, userID, urlID)
 	}
 	return nil, domainurl.ErrNotFound
+}
+func (s *stubURLRepo) GetByIDForUpdate(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*domainurl.URL, error) {
+	if s.getByIDForUpdateFn != nil {
+		return s.getByIDForUpdateFn(ctx, userID, urlID)
+	}
+	return nil, domainurl.ErrNotFound
+}
+func (s *stubURLRepo) Update(ctx context.Context, entity *domainurl.URL, replaceTags bool) error {
+	if s.updateFn != nil {
+		return s.updateFn(ctx, entity, replaceTags)
+	}
+	return nil
 }
 func (s *stubURLRepo) Delete(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (string, error) {
 	if s.deleteFn != nil {
@@ -98,7 +112,7 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 			},
 		}
 		tracker := &captureClickTracker{}
-		h := NewURLHandler("  https://short.ly/// ", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, tracker))
+		h := NewURLHandler("  https://short.ly/// ", nil, nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, tracker))
 		app := fiber.New()
 		app.Get("/:code", h.ResolveURL)
 
@@ -137,7 +151,7 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 			},
 		}
 		tracker := &captureClickTracker{}
-		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, tracker))
+		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, tracker))
 		app := fiber.New()
 		app.Get("/:code", h.ResolveURL)
 
@@ -174,7 +188,7 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 
 	t.Run("returns 404 plain text when URL is not found", func(t *testing.T) {
 		repo := &stubURLRepo{resolveFn: func(context.Context, string) (*domainurl.URL, error) { return nil, domainurl.ErrNotFound }}
-		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))
+		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))
 		app := fiber.New()
 		app.Get("/:code", h.ResolveURL)
 
@@ -191,7 +205,7 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 
 	t.Run("returns 500 plain text on unexpected error", func(t *testing.T) {
 		repo := &stubURLRepo{resolveFn: func(context.Context, string) (*domainurl.URL, error) { return nil, errors.New("db refused") }}
-		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))
+		h := NewURLHandler("https://short.ly", nil, nil, nil, nil, nil, appurl.NewResolveURLUseCase(repo, noopURLCache{}, nil))
 		app := fiber.New()
 		app.Get("/:code", h.ResolveURL)
 
@@ -241,6 +255,13 @@ func TestURLHandler_CRUD(t *testing.T) {
 			}
 			return nil, domainurl.ErrNotFound
 		},
+		getByIDForUpdateFn: func(_ context.Context, uID, id uuid.UUID) (*domainurl.URL, error) {
+			if uID == userID && id == urlID {
+				cp := *sample
+				return &cp, nil
+			}
+			return nil, domainurl.ErrNotFound
+		},
 		deleteFn: func(_ context.Context, uID, id uuid.UUID) (string, error) {
 			if uID == userID && id == urlID {
 				return sample.ShortCode, nil
@@ -254,6 +275,7 @@ func TestURLHandler_CRUD(t *testing.T) {
 		appurl.NewCreateURLUseCase(noopTxManager{}, repo, tagRepo, "short.ly"),
 		appurl.NewListURLsUseCase(repo),
 		appurl.NewGetURLDetailsUseCase(repo),
+		appurl.NewUpdateURLUseCase(noopTxManager{}, repo, tagRepo, noopURLCache{}, "short.ly"),
 		appurl.NewDeleteURLUseCase(repo, noopURLCache{}),
 		nil,
 	)
@@ -271,6 +293,7 @@ func TestURLHandler_CRUD(t *testing.T) {
 	app.Post("/urls", withPrincipal(h.CreateURL))
 	app.Get("/urls", withPrincipal(h.ListURLs))
 	app.Get("/urls/:id", withPrincipal(h.GetURLDetails))
+	app.Patch("/urls/:id", withPrincipal(h.UpdateURL))
 	app.Delete("/urls/:id", withPrincipal(h.DeleteURL))
 
 	t.Run("CreateURL 201 returns unified URLResponse with title, expires_at and tags, 401 without principal, 400 on invalid URL", func(t *testing.T) {
@@ -400,6 +423,51 @@ func TestURLHandler_CRUD(t *testing.T) {
 		respMiss.Body.Close()
 		if respMiss.StatusCode != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", respMiss.StatusCode)
+		}
+	})
+
+	t.Run("UpdateURL 200 partial update and clears nullable fields, 400 on invalid inputs, 404 on missing", func(t *testing.T) {
+		patchJSON := func(path, payload string) *http.Response {
+			req := httptest.NewRequest(http.MethodPatch, path, strings.NewReader(payload))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("app.Test failed: %v", err)
+			}
+			return resp
+		}
+
+		resp := patchJSON("/urls/"+urlID.String(), `{"original_url":"https://example.org/v2","title":null,"status":"disabled","expires_at":null,"tag_ids":[]}`)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200, got %d", resp.StatusCode)
+		}
+		var updated response.URLResponse
+		if err := json.NewDecoder(resp.Body).Decode(&updated); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		if updated.OriginalURL != "https://example.org/v2" || updated.Title != nil || updated.Status != "disabled" || updated.ExpiresAt != nil || len(updated.Tags) != 0 {
+			t.Fatalf("unexpected updated response: %+v", updated)
+		}
+
+		for _, tc := range []struct {
+			name    string
+			path    string
+			payload string
+			status  int
+		}{
+			{name: "invalid URL ID", path: "/urls/bad-id", payload: `{}`, status: http.StatusBadRequest},
+			{name: "null original_url", path: "/urls/" + urlID.String(), payload: `{"original_url":null}`, status: http.StatusBadRequest},
+			{name: "null status", path: "/urls/" + urlID.String(), payload: `{"status":null}`, status: http.StatusBadRequest},
+			{name: "null tag_ids", path: "/urls/" + urlID.String(), payload: `{"tag_ids":null}`, status: http.StatusBadRequest},
+			{name: "invalid tag UUID", path: "/urls/" + urlID.String(), payload: `{"tag_ids":["not-a-uuid"]}`, status: http.StatusBadRequest},
+			{name: "not found", path: "/urls/" + uuid.NewString(), payload: `{"status":"disabled"}`, status: http.StatusNotFound},
+		} {
+			r := patchJSON(tc.path, tc.payload)
+			r.Body.Close()
+			if r.StatusCode != tc.status {
+				t.Fatalf("%s: expected %d, got %d", tc.name, tc.status, r.StatusCode)
+			}
 		}
 	})
 }

@@ -27,8 +27,10 @@ func NewURLRepository(db *gorm.DB) *URLRepository {
 }
 
 func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
+	db := dbFromContext(ctx, r.db)
 	urlModel := mapper.ToURLModel(entity)
-	err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Create(ctx, urlModel)
+
+	err := gorm.G[model.URLModel](db).Create(ctx, urlModel)
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 			if pgErr.ConstraintName == "idx_urls_short_code" {
@@ -38,6 +40,19 @@ func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 		return err
 	}
 
+	if len(entity.Tags) > 0 {
+		urlTags := make([]model.URLTagModel, len(entity.Tags))
+		for i, t := range entity.Tags {
+			urlTags[i] = model.URLTagModel{
+				URLID: urlModel.ID,
+				TagID: t.ID,
+			}
+		}
+		if err := db.WithContext(ctx).Create(&urlTags).Error; err != nil {
+			return err
+		}
+	}
+
 	entity.CreatedAt = urlModel.CreatedAt
 	entity.UpdatedAt = urlModel.UpdatedAt
 
@@ -45,10 +60,10 @@ func (r *URLRepository) Save(ctx context.Context, entity *url.URL) error {
 }
 
 func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, limit int) ([]*url.URL, int64, error) {
-	var urlModels []model.URLModel
+	db := dbFromContext(ctx, r.db)
 
 	// Build the base query to count total items and fetch paginated results
-	query := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ?", userID)
+	query := gorm.G[model.URLModel](db).Where("user_id = ?", userID)
 
 	// Count total items for pagination metadata
 	total, err := query.Count(ctx, "id")
@@ -62,22 +77,36 @@ func (r *URLRepository) List(ctx context.Context, userID uuid.UUID, offset int, 
 	}
 
 	// Fetch paginated results with offset and limit
-	urlModels, err = query.Offset(offset).Limit(limit).Order("created_at DESC, id DESC").Find(ctx)
+	urlModels, err := query.Offset(offset).Limit(limit).Order("created_at DESC, id DESC").Find(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
 
 	// Map the URL models to URL entities
+	urlIDs := make([]uuid.UUID, len(urlModels))
 	urlEntities := make([]*url.URL, len(urlModels))
-	for i, urlModel := range urlModels {
-		urlEntities[i] = mapper.ToURLEntity(&urlModel)
+	for i := range urlModels {
+		urlIDs[i] = urlModels[i].ID
+		urlEntities[i] = mapper.ToURLEntity(&urlModels[i])
+	}
+
+	tagsByURLID, err := r.loadTagsForURLs(ctx, db, urlIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, entity := range urlEntities {
+		if tags, ok := tagsByURLID[entity.ID]; ok {
+			entity.Tags = tags
+		}
 	}
 
 	return urlEntities, total, nil
 }
 
 func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uuid.UUID) (*url.URL, error) {
-	urlModel, err := gorm.G[model.URLModel](dbFromContext(ctx, r.db)).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
+	db := dbFromContext(ctx, r.db)
+
+	urlModel, err := gorm.G[model.URLModel](db).Where("user_id = ? AND id = ?", userID, urlID).First(ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, url.ErrNotFound
@@ -86,6 +115,15 @@ func (r *URLRepository) GetByID(ctx context.Context, userID uuid.UUID, urlID uui
 	}
 
 	urlEntity := mapper.ToURLEntity(&urlModel)
+
+	tagsByURLID, err := r.loadTagsForURLs(ctx, db, []uuid.UUID{urlEntity.ID})
+	if err != nil {
+		return nil, err
+	}
+	if tags, ok := tagsByURLID[urlEntity.ID]; ok {
+		urlEntity.Tags = tags
+	}
+
 	return urlEntity, nil
 }
 
@@ -117,4 +155,38 @@ func (r *URLRepository) GetByShortCode(ctx context.Context, shortCode string) (*
 
 	urlEntity := mapper.ToURLEntity(&urlModel)
 	return urlEntity, nil
+}
+
+type urlTagRow struct {
+	URLID   uuid.UUID `gorm:"column:url_id"`
+	TagID   uuid.UUID `gorm:"column:tag_id"`
+	TagName string    `gorm:"column:tag_name"`
+}
+
+func (r *URLRepository) loadTagsForURLs(ctx context.Context, db *gorm.DB, urlIDs []uuid.UUID) (map[uuid.UUID][]url.URLTag, error) {
+	if len(urlIDs) == 0 {
+		return map[uuid.UUID][]url.URLTag{}, nil
+	}
+
+	var rows []urlTagRow
+	err := db.WithContext(ctx).
+		Model(&model.URLTagModel{}).
+		Select("url_tags.url_id, tags.id AS tag_id, tags.name AS tag_name").
+		Joins("JOIN tags ON tags.id = url_tags.tag_id AND tags.deleted_at IS NULL").
+		Where("url_tags.url_id IN ?", urlIDs).
+		Order("lower(tags.name) ASC, tags.id ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	result := make(map[uuid.UUID][]url.URLTag, len(urlIDs))
+	for _, row := range rows {
+		result[row.URLID] = append(result[row.URLID], url.URLTag{
+			ID:   row.TagID,
+			Name: row.TagName,
+		})
+	}
+
+	return result, nil
 }

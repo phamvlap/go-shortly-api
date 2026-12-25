@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/auth"
 	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
+	"github.com/phamvlap/shortly-api/internal/domain/tag"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
@@ -76,10 +78,16 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		{name: "refreshtoken.ErrNotFound", err: refreshtoken.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "verificationcode.ErrNotFound", err: verificationcode.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "url.ErrNotFound", err: url.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
+		{name: "tag.ErrNotFound", err: tag.ErrNotFound, wantStatus: 404, wantCode: "not_found"},
 		{name: "user.ErrEmailAlreadyExists", err: user.ErrEmailAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "user.ErrUsernameAlreadyExists", err: user.ErrUsernameAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "url.ErrShortCodeAlreadyExists", err: url.ErrShortCodeAlreadyExists, wantStatus: 409, wantCode: "already_exists"},
 		{name: "url.ErrInvalidOriginalURL", err: url.ErrInvalidOriginalURL, wantStatus: 400, wantCode: "invalid_original_url"},
+		{name: "url.ErrInvalidTitle", err: url.ErrInvalidTitle, wantStatus: 400, wantCode: "invalid_title"},
+		{name: "url.ErrInvalidExpiresAt", err: url.ErrInvalidExpiresAt, wantStatus: 400, wantCode: "invalid_expires_at"},
+		{name: "url.ErrInvalidTagIDs", err: url.ErrInvalidTagIDs, wantStatus: 400, wantCode: "invalid_tag_ids"},
+		{name: "url.ErrInvalidStatus", err: url.ErrInvalidStatus, wantStatus: 400, wantCode: "invalid_status"},
+		{name: "tag.ErrInvalidTagName", err: tag.ErrInvalidTagName, wantStatus: 400, wantCode: "invalid_tag_name"},
 		{name: "user.ErrEmailAlreadyVerified", err: user.ErrEmailAlreadyVerified, wantStatus: 400, wantCode: "email_already_verified"},
 		{name: "verificationcode.ErrExpiredOrUsed", err: verificationcode.ErrExpiredOrUsed, wantStatus: 400, wantCode: "verification_code_expired"},
 		{name: "verificationcode.ErrInvalidCode", err: verificationcode.ErrInvalidCode, wantStatus: 400, wantCode: "invalid_verification_code"},
@@ -88,6 +96,9 @@ func TestErrorHandler_DomainFiberAndGenericErrors(t *testing.T) {
 		{name: "auth.ErrInvalidToken", err: auth.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
 		{name: "refreshtoken.ErrInvalidToken", err: refreshtoken.ErrInvalidToken, wantStatus: 401, wantCode: "unauthorized"},
 		{name: "fiber.Error", err: fiber.NewError(fiber.StatusMethodNotAllowed, "method not allowed"), wantStatus: 405, wantCode: "http_error"},
+		{name: "json.SyntaxError", err: &json.SyntaxError{Offset: 1}, wantStatus: 400, wantCode: "bad_request"},
+		{name: "json.UnmarshalTypeError", err: &json.UnmarshalTypeError{Field: "tag_ids"}, wantStatus: 400, wantCode: "bad_request"},
+		{name: "time.ParseError", err: &time.ParseError{Layout: time.RFC3339, Value: "bad-time"}, wantStatus: 400, wantCode: "bad_request"},
 		{name: "unhandled generic error", err: errors.New("raw panic info"), wantStatus: 500, wantCode: "internal_server_error"},
 	}
 

@@ -19,6 +19,7 @@ func ToURLModel(entity *url.URL) *model.URLModel {
 		UserID:      entity.UserID,
 		ShortCode:   entity.ShortCode,
 		OriginalURL: entity.OriginalURL,
+		Title:       entity.Title,
 		Status:      entity.Status,
 		ExpiresAt:   entity.ExpiresAt,
 	}
@@ -34,7 +35,9 @@ func ToURLEntity(m *model.URLModel) *url.URL {
 		UserID:      m.UserID,
 		ShortCode:   m.ShortCode,
 		OriginalURL: m.OriginalURL,
+		Title:       m.Title,
 		Status:      m.Status,
+		Tags:        []url.URLTag{},
 		ExpiresAt:   m.ExpiresAt,
 		CreatedAt:   m.CreatedAt,
 		UpdatedAt:   m.UpdatedAt,

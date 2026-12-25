@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
@@ -44,6 +46,18 @@ func mapDomainError(err error) (int, string, string, bool) {
 
 	case errors.Is(err, url.ErrInvalidOriginalURL):
 		return fiber.StatusBadRequest, "invalid_original_url", err.Error(), true
+
+	case errors.Is(err, url.ErrInvalidTitle):
+		return fiber.StatusBadRequest, "invalid_title", err.Error(), true
+
+	case errors.Is(err, url.ErrInvalidExpiresAt):
+		return fiber.StatusBadRequest, "invalid_expires_at", err.Error(), true
+
+	case errors.Is(err, url.ErrInvalidTagIDs):
+		return fiber.StatusBadRequest, "invalid_tag_ids", err.Error(), true
+
+	case errors.Is(err, url.ErrInvalidStatus):
+		return fiber.StatusBadRequest, "invalid_status", err.Error(), true
 
 	case errors.Is(err, tag.ErrInvalidTagName):
 		return fiber.StatusBadRequest, "invalid_tag_name", err.Error(), true
@@ -116,6 +130,14 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		})
 	}
 
+	// Client JSON / timestamp decode errors from request body binding
+	if isRequestDecodeError(err) {
+		return c.Status(fiber.StatusBadRequest).JSON(response.ErrorResponse{
+			Code:    "bad_request",
+			Message: "Invalid request payload",
+		})
+	}
+
 	// Unhandled internal errors
 	slog.ErrorContext(
 		c.Context(),
@@ -128,4 +150,17 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		Code:    "internal_server_error",
 		Message: "An unexpected error occurred",
 	})
+}
+
+func isRequestDecodeError(err error) bool {
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*time.ParseError](err); ok {
+		return true
+	}
+	return false
 }

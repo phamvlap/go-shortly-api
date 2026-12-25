@@ -334,7 +334,7 @@ func buildURLHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps)
 
 	return handler.NewURLHandler(
 		cfg.App.BaseURL,
-		url.NewCreateURLUseCase(repos.url, cfg.App.BaseHost()),
+		url.NewCreateURLUseCase(repos.txManager, repos.url, repos.tag, cfg.App.BaseHost()),
 		url.NewListURLsUseCase(repos.url),
 		url.NewGetURLDetailsUseCase(repos.url),
 		url.NewDeleteURLUseCase(repos.url, services.urlCache),

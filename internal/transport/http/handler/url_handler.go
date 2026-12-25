@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
@@ -53,7 +54,7 @@ func (h *URLHandler) buildShortURL(shortCode string) string {
 // @Accept			json
 // @Produce		json
 // @Param			createURLRequest	body		request.CreateURLRequest	true	"Create URL Request"
-// @Success		201					{object}	response.CreateURLResponse
+// @Success		201					{object}	response.URLResponse
 // @Failure		400					{object}	response.ErrorResponse
 // @Failure		401					{object}	response.ErrorResponse
 // @Failure		500					{object}	response.ErrorResponse
@@ -70,9 +71,17 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 		return err
 	}
 
+	tagIDs, err := parseTagIDs(body.TagIDs)
+	if err != nil {
+		return err
+	}
+
 	urlEntity, err := h.createURLUseCase.Execute(c.Context(), appurl.CreateURLInput{
 		UserID:      principal.UserID,
 		OriginalURL: body.OriginalURL,
+		Title:       body.Title,
+		ExpiresAt:   body.ExpiresAt,
+		TagIDs:      tagIDs,
 	})
 
 	if err != nil {
@@ -81,7 +90,7 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 
 	shortURL := h.buildShortURL(urlEntity.ShortCode)
 
-	return c.Status(fiber.StatusCreated).JSON(response.ToCreateURLResponse(urlEntity, shortURL))
+	return c.Status(fiber.StatusCreated).JSON(response.ToURLResponse(urlEntity, shortURL))
 }
 
 // @Summary		List short URLs
@@ -91,7 +100,7 @@ func (h *URLHandler) CreateURL(c fiber.Ctx) error {
 // @Produce		json
 // @Param			page		query		int	false	"Page number"	default(1)
 // @Param			page_size	query		int	false	"Page size"		default(10)
-// @Success		200			{object}	response.PaginatedListURLResponse
+// @Success		200			{object}	response.PaginatedURLResponse
 // @Failure		400			{object}	response.ErrorResponse
 // @Failure		401			{object}	response.ErrorResponse
 // @Failure		500			{object}	response.ErrorResponse
@@ -119,10 +128,10 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 		return err
 	}
 
-	items := make([]*response.ListURLResponse, len(urls))
+	items := make([]*response.URLResponse, len(urls))
 	for i, urlEntity := range urls {
 		shortURL := h.buildShortURL(urlEntity.ShortCode)
-		items[i] = response.ToListURLResponse(urlEntity, shortURL)
+		items[i] = response.ToURLResponse(urlEntity, shortURL)
 	}
 
 	pageResponse := pagination.BuildPageNumberResponse(items, total, params, c.OriginalURL())
@@ -136,7 +145,7 @@ func (h *URLHandler) ListURLs(c fiber.Ctx) error {
 // @Security		BearerAuth
 // @Produce		json
 // @Param			id	path		string	true	"URL ID"
-// @Success		200	{object}	response.GetURLDetailsResponse
+// @Success		200	{object}	response.URLResponse
 // @Failure		400	{object}	response.ErrorResponse
 // @Failure		401	{object}	response.ErrorResponse
 // @Failure		404	{object}	response.ErrorResponse
@@ -164,7 +173,7 @@ func (h *URLHandler) GetURLDetails(c fiber.Ctx) error {
 	}
 
 	shortURL := h.buildShortURL(urlEntity.ShortCode)
-	return c.Status(fiber.StatusOK).JSON(response.ToGetURLDetailsResponse(urlEntity, shortURL))
+	return c.Status(fiber.StatusOK).JSON(response.ToURLResponse(urlEntity, shortURL))
 }
 
 // @Summary		Delete a short URL
@@ -246,6 +255,30 @@ func (h *URLHandler) ResolveURL(c fiber.Ctx) error {
 	c.Set("Cache-Control", "no-store")
 
 	return c.Redirect().Status(fiber.StatusFound).To(originalURL)
+}
+
+func parseTagIDs(rawIDs []string) ([]uuid.UUID, error) {
+	if len(rawIDs) == 0 {
+		return nil, nil
+	}
+
+	tagIDs := make([]uuid.UUID, len(rawIDs))
+	for i, raw := range rawIDs {
+		id, err := uuid.Parse(strings.TrimSpace(raw))
+		if err != nil {
+			return nil, apperrors.ValidationError(
+				"invalid tag IDs",
+				url.ErrInvalidTagIDs,
+				apperrors.FieldError{
+					Field:   "tag_ids",
+					Message: "must contain valid UUIDs",
+				},
+			)
+		}
+		tagIDs[i] = id
+	}
+
+	return tagIDs, nil
 }
 
 func shouldSkipClickTracking(c fiber.Ctx) bool {

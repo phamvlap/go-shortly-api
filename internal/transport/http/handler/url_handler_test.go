@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	appurl "github.com/phamvlap/shortly-api/internal/application/url"
+	domaintag "github.com/phamvlap/shortly-api/internal/domain/tag"
 	domainurl "github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/transport/http/middleware"
 	"github.com/phamvlap/shortly-api/internal/transport/http/response"
@@ -58,6 +59,12 @@ func (s *stubURLRepo) GetByShortCode(ctx context.Context, shortCode string) (*do
 		return s.resolveFn(ctx, shortCode)
 	}
 	return nil, domainurl.ErrNotFound
+}
+
+type noopTxManager struct{}
+
+func (noopTxManager) WithinTransaction(ctx context.Context, fn func(txCtx context.Context) error) error {
+	return fn(ctx)
 }
 
 type noopURLCache struct{}
@@ -203,12 +210,25 @@ func TestURLHandler_ResolveURL(t *testing.T) {
 func TestURLHandler_CRUD(t *testing.T) {
 	userID := uuid.New()
 	urlID := uuid.New()
+	tagID := uuid.New()
+	title := "Launch Page"
 	sample := &domainurl.URL{
 		ID:          urlID,
 		UserID:      userID,
 		ShortCode:   "abc1234",
 		OriginalURL: "https://example.com",
+		Title:       &title,
 		Status:      domainurl.StatusActive,
+		Tags:        []domainurl.URLTag{{ID: tagID, Name: "marketing"}},
+	}
+
+	tagRepo := &stubTagRepo{
+		findByIDsFn: func(_ context.Context, uid uuid.UUID, ids []uuid.UUID) ([]*domaintag.Tag, error) {
+			if uid == userID && len(ids) == 1 && ids[0] == tagID {
+				return []*domaintag.Tag{{ID: tagID, UserID: uid, Name: "marketing"}}, nil
+			}
+			return []*domaintag.Tag{}, nil
+		},
 	}
 
 	repo := &stubURLRepo{
@@ -231,7 +251,7 @@ func TestURLHandler_CRUD(t *testing.T) {
 
 	h := NewURLHandler(
 		"  https://short.ly/// ",
-		appurl.NewCreateURLUseCase(repo, "short.ly"),
+		appurl.NewCreateURLUseCase(noopTxManager{}, repo, tagRepo, "short.ly"),
 		appurl.NewListURLsUseCase(repo),
 		appurl.NewGetURLDetailsUseCase(repo),
 		appurl.NewDeleteURLUseCase(repo, noopURLCache{}),
@@ -253,8 +273,10 @@ func TestURLHandler_CRUD(t *testing.T) {
 	app.Get("/urls/:id", withPrincipal(h.GetURLDetails))
 	app.Delete("/urls/:id", withPrincipal(h.DeleteURL))
 
-	t.Run("CreateURL 201 builds normalized short_url, 401 without principal, 400 on invalid URL", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/urls", strings.NewReader(`{"original_url":"https://example.org/hello"}`))
+	t.Run("CreateURL 201 returns unified URLResponse with title, expires_at and tags, 401 without principal, 400 on invalid URL", func(t *testing.T) {
+		futureExp := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+		payload := `{"original_url":"https://example.org/hello","title":"Hello Link","expires_at":"` + futureExp.Format(time.RFC3339) + `","tag_ids":["` + tagID.String() + `"]}`
+		req := httptest.NewRequest(http.MethodPost, "/urls", strings.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
@@ -264,12 +286,15 @@ func TestURLHandler_CRUD(t *testing.T) {
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("expected 201, got %d", resp.StatusCode)
 		}
-		var body response.CreateURLResponse
+		var body response.URLResponse
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			t.Fatalf("decode failed: %v", err)
 		}
-		if !strings.HasPrefix(body.ShortURL, "https://short.ly/") || body.OriginalURL != "https://example.org/hello" {
-			t.Fatalf("unexpected CreateURLResponse: %+v", body)
+		if !strings.HasPrefix(body.ShortURL, "https://short.ly/") || body.OriginalURL != "https://example.org/hello" ||
+			body.Title == nil || *body.Title != "Hello Link" || body.Status != "active" ||
+			body.ExpiresAt == nil || !body.ExpiresAt.Equal(futureExp) ||
+			len(body.Tags) != 1 || body.Tags[0].ID != tagID || body.Tags[0].Name != "marketing" {
+			t.Fatalf("unexpected URLResponse: %+v", body)
 		}
 
 		reqUnauth := httptest.NewRequest(http.MethodPost, "/urls", strings.NewReader(`{"original_url":"https://example.org"}`))
@@ -288,6 +313,32 @@ func TestURLHandler_CRUD(t *testing.T) {
 		if respBad.StatusCode != http.StatusBadRequest {
 			t.Fatalf("expected 400, got %d", respBad.StatusCode)
 		}
+
+		reqBadTag := httptest.NewRequest(http.MethodPost, "/urls", strings.NewReader(`{"original_url":"https://example.org","tag_ids":["not-a-uuid"]}`))
+		reqBadTag.Header.Set("Content-Type", "application/json")
+		respBadTag, err := app.Test(reqBadTag)
+		if err != nil {
+			t.Fatalf("app.Test failed: %v", err)
+		}
+		defer respBadTag.Body.Close()
+		if respBadTag.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 for non-UUID tag_ids, got %d", respBadTag.StatusCode)
+		}
+		var errBody response.ErrorResponse
+		if err := json.NewDecoder(respBadTag.Body).Decode(&errBody); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		if errBody.Code != "validation_failed" || len(errBody.Details) == 0 || errBody.Details[0].Field != "tag_ids" {
+			t.Fatalf("expected validation_failed on tag_ids, got %+v", errBody)
+		}
+
+		reqBadExp := httptest.NewRequest(http.MethodPost, "/urls", strings.NewReader(`{"original_url":"https://example.org","expires_at":"not-a-date"}`))
+		reqBadExp.Header.Set("Content-Type", "application/json")
+		respBadExp, _ := app.Test(reqBadExp)
+		respBadExp.Body.Close()
+		if respBadExp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 for invalid expires_at format, got %d", respBadExp.StatusCode)
+		}
 	})
 
 	t.Run("ListURLs 200 returns paginated items with short_url", func(t *testing.T) {
@@ -299,11 +350,11 @@ func TestURLHandler_CRUD(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
 		}
-		var page pagination.PageNumberResponse[*response.ListURLResponse]
+		var page pagination.PageNumberResponse[*response.URLResponse]
 		if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
 			t.Fatalf("decode failed: %v", err)
 		}
-		if len(page.Items) != 1 || page.Items[0].ShortURL != "https://short.ly/abc1234" || page.Meta.TotalItems != 1 {
+		if len(page.Items) != 1 || page.Items[0].ShortURL != "https://short.ly/abc1234" || page.Items[0].Title == nil || *page.Items[0].Title != title || len(page.Items[0].Tags) != 1 || page.Meta.TotalItems != 1 {
 			t.Fatalf("unexpected paginated response: %+v", page)
 		}
 	})
@@ -314,8 +365,8 @@ func TestURLHandler_CRUD(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
 		}
-		var details response.GetURLDetailsResponse
-		if err := json.NewDecoder(resp.Body).Decode(&details); err != nil || details.ShortURL != "https://short.ly/abc1234" {
+		var details response.URLResponse
+		if err := json.NewDecoder(resp.Body).Decode(&details); err != nil || details.ShortURL != "https://short.ly/abc1234" || details.Title == nil || *details.Title != title || len(details.Tags) != 1 {
 			t.Fatalf("unexpected details response: %+v (err=%v)", details, err)
 		}
 

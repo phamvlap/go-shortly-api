@@ -3,7 +3,6 @@ package url
 import (
 	"context"
 	"errors"
-	neturl "net/url"
 	"strings"
 	"time"
 
@@ -15,34 +14,34 @@ import (
 	"github.com/phamvlap/shortly-api/pkg/random"
 )
 
-const (
-	defaultTTL           = 7 * 24 * time.Hour
-	maxRetries           = 5
-	maxOriginalURLLength = 2048
-)
+const maxRetries = 5
 
 type CreateURLInput struct {
-	UserID      uuid.UUID `json:"user_id" validate:"required,uuid"`
-	OriginalURL string    `json:"original_url" validate:"required"`
+	UserID      uuid.UUID   `json:"user_id" validate:"required,uuid"`
+	OriginalURL string      `json:"original_url" validate:"required"`
+	Title       *string     `json:"title"`
+	ExpiresAt   *time.Time  `json:"expires_at"`
+	TagIDs      []uuid.UUID `json:"tag_ids"`
 }
 
 type CreateURLUseCase struct {
+	txManager     ports.TransactionManager
 	urlRepository ports.URLRepository
+	tagRepository ports.TagRepository
 	blockedHosts  map[string]struct{}
 }
 
-func NewCreateURLUseCase(urlRepository ports.URLRepository, blockedHosts ...string) *CreateURLUseCase {
-	blocked := make(map[string]struct{}, len(blockedHosts))
-	for _, host := range blockedHosts {
-		host = strings.ToLower(strings.TrimSpace(host))
-		if host != "" {
-			blocked[host] = struct{}{}
-		}
-	}
-
+func NewCreateURLUseCase(
+	txManager ports.TransactionManager,
+	urlRepository ports.URLRepository,
+	tagRepository ports.TagRepository,
+	blockedHosts ...string,
+) *CreateURLUseCase {
 	return &CreateURLUseCase{
+		txManager:     txManager,
 		urlRepository: urlRepository,
-		blockedHosts:  blocked,
+		tagRepository: tagRepository,
+		blockedHosts:  buildBlockedHostsSet(blockedHosts),
 	}
 }
 
@@ -53,7 +52,26 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input CreateURLInput) (
 		return nil, err
 	}
 
-	if err := uc.validateOriginalURL(input.OriginalURL); err != nil {
+	if err := ValidateOriginalURL(input.OriginalURL, uc.blockedHosts); err != nil {
+		return nil, err
+	}
+
+	title, err := NormalizeAndValidateTitle(input.Title)
+	if err != nil {
+		return nil, err
+	}
+
+	var expiresAt *time.Time
+	if input.ExpiresAt != nil {
+		if err := ValidateExpiresAt(input.ExpiresAt, time.Now().UTC()); err != nil {
+			return nil, err
+		}
+		utc := input.ExpiresAt.UTC()
+		expiresAt = &utc
+	}
+
+	tagIDs, err := NormalizeAndValidateTagIDs(input.TagIDs)
+	if err != nil {
 		return nil, err
 	}
 
@@ -62,107 +80,70 @@ func (uc *CreateURLUseCase) Execute(ctx context.Context, input CreateURLInput) (
 			return nil, err
 		}
 
-		// Generate a random short code
 		shortCode, err := random.GenerateFromCharset(url.ShortCodeAlphabet, url.DefaultShortCodeLength)
 		if err != nil {
 			return nil, err
 		}
 
-		// Create a new URL entity
-		expiresAt := time.Now().UTC().Add(defaultTTL)
-		urlEntity, err := url.NewURL(input.UserID, shortCode, input.OriginalURL, &expiresAt)
-		if err != nil {
-			return nil, err
-		}
+		var created *url.URL
+		err = uc.txManager.WithinTransaction(ctx, func(txCtx context.Context) error {
+			var urlTags []url.URLTag
+			if len(tagIDs) > 0 {
+				if uc.tagRepository == nil {
+					return apperrors.ValidationError(
+						"invalid tag IDs",
+						url.ErrInvalidTagIDs,
+						apperrors.FieldError{
+							Field:   "tag_ids",
+							Message: "one or more tags were not found",
+						},
+					)
+				}
+				foundTags, findErr := uc.tagRepository.FindByIDsAndUser(txCtx, input.UserID, tagIDs)
+				if findErr != nil {
+					return findErr
+				}
+				if len(foundTags) != len(tagIDs) {
+					return apperrors.ValidationError(
+						"invalid tag IDs",
+						url.ErrInvalidTagIDs,
+						apperrors.FieldError{
+							Field:   "tag_ids",
+							Message: "one or more tags were not found",
+						},
+					)
+				}
+				urlTags = make([]url.URLTag, len(foundTags))
+				for i, t := range foundTags {
+					urlTags[i] = url.URLTag{
+						ID:   t.ID,
+						Name: t.Name,
+					}
+				}
+			}
 
-		// Save the URL entity to the repository
-		err = uc.urlRepository.Save(ctx, urlEntity)
+			urlEntity, newErr := url.NewURL(input.UserID, shortCode, input.OriginalURL, title, expiresAt, urlTags)
+			if newErr != nil {
+				return newErr
+			}
+
+			if saveErr := uc.urlRepository.Save(txCtx, urlEntity); saveErr != nil {
+				return saveErr
+			}
+
+			created = urlEntity
+			return nil
+		})
 		if err == nil {
-			return urlEntity, nil
+			return created, nil
 		}
 
 		if errors.Is(err, url.ErrShortCodeAlreadyExists) {
-			// If the short code already exists, retry with a new short code
 			continue
 		}
 
-		// If the error is not related to short code collision, return the error
 		return nil, err
 	}
 
-	// If we reach here, it means we exhausted the maximum number of retries
 	return nil, url.ErrExhaustedRetries
-}
-
-func (uc *CreateURLUseCase) validateOriginalURL(rawURL string) error {
-	if len(rawURL) > maxOriginalURLLength {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "must not exceed 2048 characters",
-			},
-		)
-	}
-
-	parsed, err := neturl.ParseRequestURI(rawURL)
-	if err != nil {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "must be a valid http or https URL",
-			},
-		)
-	}
-
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "must use http or https scheme",
-			},
-		)
-	}
-
-	hostname := strings.ToLower(parsed.Hostname())
-	if hostname == "" {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "must include a valid host",
-			},
-		)
-	}
-
-	if _, isBlocked := uc.blockedHosts[hostname]; isBlocked {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "cannot shorten URLs pointing to this service",
-			},
-		)
-	}
-
-	if _, isBlocked := uc.blockedHosts[strings.ToLower(parsed.Host)]; isBlocked {
-		return apperrors.ValidationError(
-			"invalid original URL",
-			url.ErrInvalidOriginalURL,
-			apperrors.FieldError{
-				Field:   "original_url",
-				Message: "cannot shorten URLs pointing to this service",
-			},
-		)
-	}
-
-	return nil
 }

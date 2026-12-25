@@ -384,8 +384,8 @@ func TestAuthHandler_AllEndpoints(t *testing.T) {
 
 		respBad := postJSON("/logout", `{invalid`)
 		respBad.Body.Close()
-		if respBad.StatusCode != http.StatusInternalServerError {
-			t.Fatalf("expected 500 from current ErrorHandler on malformed JSON bind error, got %d", respBad.StatusCode)
+		if respBad.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 on malformed JSON bind error, got %d", respBad.StatusCode)
 		}
 
 		rtRepo.findErr = errors.New("db down")

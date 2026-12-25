@@ -60,11 +60,13 @@ func TestUserMapper_RoundTrip(t *testing.T) {
 func TestURLMapper_RoundTrip(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	exp := now.Add(24 * time.Hour)
+	title := "Launch Page"
 	in := &url.URL{
 		ID:          uuid.New(),
 		UserID:      uuid.New(),
 		ShortCode:   "abc1234",
 		OriginalURL: "https://example.com",
+		Title:       &title,
 		Status:      url.StatusDisabled,
 		ExpiresAt:   &exp,
 		CreatedAt:   now,
@@ -73,7 +75,8 @@ func TestURLMapper_RoundTrip(t *testing.T) {
 
 	out := ToURLEntity(ToURLModel(in))
 	if out.ID != in.ID || out.UserID != in.UserID || out.ShortCode != in.ShortCode ||
-		out.OriginalURL != in.OriginalURL || out.Status != in.Status ||
+		out.OriginalURL != in.OriginalURL || out.Title == nil || *out.Title != *in.Title ||
+		out.Status != in.Status || out.Tags == nil ||
 		!out.ExpiresAt.Equal(*in.ExpiresAt) || !out.CreatedAt.Equal(in.CreatedAt) || !out.UpdatedAt.Equal(in.UpdatedAt) {
 		t.Fatalf("url round-trip mismatch: got %+v, want %+v", out, in)
 	}

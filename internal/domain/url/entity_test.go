@@ -10,9 +10,11 @@ import (
 func TestNewURL(t *testing.T) {
 	userID := uuid.New()
 	exp := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	title := "Launch Page"
+	tags := []URLTag{{ID: uuid.New(), Name: "marketing"}}
 
-	t.Run("with expiration", func(t *testing.T) {
-		u, err := NewURL(userID, "abc1234", "https://example.com", &exp)
+	t.Run("with title, expiration and tags", func(t *testing.T) {
+		u, err := NewURL(userID, "abc1234", "https://example.com", &title, &exp, tags)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -21,6 +23,12 @@ func TestNewURL(t *testing.T) {
 		}
 		if u.UserID != userID || u.ShortCode != "abc1234" || u.OriginalURL != "https://example.com" {
 			t.Fatalf("unexpected URL fields: %+v", u)
+		}
+		if u.Title == nil || *u.Title != title {
+			t.Fatalf("expected Title=%q, got %v", title, u.Title)
+		}
+		if len(u.Tags) != 1 || u.Tags[0] != tags[0] {
+			t.Fatalf("expected Tags=%+v, got %+v", tags, u.Tags)
 		}
 		if u.Status != StatusActive || u.IsDisabled() {
 			t.Fatalf("expected active URL, got %q", u.Status)
@@ -33,13 +41,19 @@ func TestNewURL(t *testing.T) {
 		}
 	})
 
-	t.Run("without expiration", func(t *testing.T) {
-		u, err := NewURL(userID, "xyz9876", "https://example.org", nil)
+	t.Run("without optional fields", func(t *testing.T) {
+		u, err := NewURL(userID, "xyz9876", "https://example.org", nil, nil, nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
+		if u.Title != nil {
+			t.Fatalf("expected nil Title, got %v", u.Title)
+		}
 		if u.ExpiresAt != nil {
 			t.Fatalf("expected nil ExpiresAt, got %v", u.ExpiresAt)
+		}
+		if u.Tags == nil || len(u.Tags) != 0 {
+			t.Fatalf("expected empty non-nil Tags slice, got %#v", u.Tags)
 		}
 	})
 }

@@ -273,3 +273,86 @@ func TestMultiTierURLCache_L2RedisBehavior(t *testing.T) {
 		}
 	})
 }
+
+func TestMultiTierURLCache_CrossNodePubSubInvalidation(t *testing.T) {
+	t.Run("Delete on replica A evicts L1 cache on replica B via Redis Pub/Sub", func(t *testing.T) {
+		mr := miniredis.RunT(t)
+
+		clientA := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+		t.Cleanup(func() { _ = clientA.Close() })
+		clientB := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+		t.Cleanup(func() { _ = clientB.Close() })
+
+		cacheA, err := NewMultiTierURLCache(clientA, 5*time.Minute)
+		if err != nil {
+			t.Fatalf("NewMultiTierURLCache A failed: %v", err)
+		}
+		t.Cleanup(cacheA.Close)
+
+		cacheB, err := NewMultiTierURLCache(clientB, 5*time.Minute)
+		if err != nil {
+			t.Fatalf("NewMultiTierURLCache B failed: %v", err)
+		}
+		t.Cleanup(cacheB.Close)
+
+		ctx := context.Background()
+		if err := cacheA.StartInvalidationSubscriber(ctx); err != nil {
+			t.Fatalf("start subscriber A failed: %v", err)
+		}
+		if err := cacheB.StartInvalidationSubscriber(ctx); err != nil {
+			t.Fatalf("start subscriber B failed: %v", err)
+		}
+
+		// Calling StartInvalidationSubscriber twice is an idempotent no-op.
+		if err := cacheB.StartInvalidationSubscriber(ctx); err != nil {
+			t.Fatalf("second start subscriber B failed: %v", err)
+		}
+
+		entity := &url.URL{
+			ID:          uuid.New(),
+			UserID:      uuid.New(),
+			ShortCode:   "shared1",
+			OriginalURL: "https://example.com/v1",
+			Status:      url.StatusActive,
+		}
+
+		// Seed L1 + L2 via replica A, then warm replica B's L1 cache via Get.
+		if err := cacheA.Set(ctx, "shared1", entity, time.Hour); err != nil {
+			t.Fatalf("Set on A failed: %v", err)
+		}
+		cacheA.l1Cache.Wait()
+
+		gotB, resB, err := cacheB.Get(ctx, "shared1")
+		if err != nil || resB != ports.CacheHit || gotB == nil || gotB.OriginalURL != "https://example.com/v1" {
+			t.Fatalf("expected CacheHit on B, got (%+v, %v, %v)", gotB, resB, err)
+		}
+		cacheB.l1Cache.Wait()
+
+		// Delete on replica A; replica B should evict its local L1 via Pub/Sub.
+		if err := cacheA.Delete(ctx, "shared1"); err != nil {
+			t.Fatalf("Delete on A failed: %v", err)
+		}
+
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, res, _ := cacheB.Get(ctx, "shared1"); res == ports.CacheMiss {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		t.Fatal("expected replica B L1 cache to be evicted via Redis Pub/Sub within timeout")
+	})
+
+	t.Run("StartInvalidationSubscriber is a safe no-op when redisClient is nil", func(t *testing.T) {
+		cache, err := NewMultiTierURLCache(nil, time.Minute)
+		if err != nil {
+			t.Fatalf("NewMultiTierURLCache failed: %v", err)
+		}
+		defer cache.Close()
+
+		if err := cache.StartInvalidationSubscriber(context.Background()); err != nil {
+			t.Fatalf("expected nil error for nil redis client, got %v", err)
+		}
+	})
+}

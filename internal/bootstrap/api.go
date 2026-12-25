@@ -210,10 +210,15 @@ func initRepositories(db *gorm.DB) *repoDeps {
 
 // initServices constructs caches, click tracker (when enabled), auth helpers, and task producer.
 func initServices(cfg *config.Config, infra *infraDeps) (*serviceDeps, error) {
-	// Initialize two-tier (in-memory L1 + Redis L2) URL cache.
+	// Initialize two-tier (in-memory L1 + Redis L2) URL cache and start
+	// its Redis Pub/Sub subscriber for cross-node L1 invalidation.
 	urlCache, err := infraredis.NewMultiTierURLCache(infra.redisClient, 1*time.Minute)
 	if err != nil {
 		return nil, fmt.Errorf("init url cache: %w", err)
+	}
+	if err := urlCache.StartInvalidationSubscriber(context.Background()); err != nil {
+		urlCache.Close()
+		return nil, fmt.Errorf("start url cache invalidation subscriber: %w", err)
 	}
 
 	// Start async click micro-batcher only when click tracking is enabled.

@@ -8,6 +8,7 @@ import (
 	apperrors "github.com/phamvlap/shortly-api/internal/application/errors"
 	"github.com/phamvlap/shortly-api/internal/domain/auth"
 	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
+	"github.com/phamvlap/shortly-api/internal/domain/tag"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
@@ -35,7 +36,7 @@ func mapKindToHTTPStatus(kind apperrors.Kind) int {
 
 func mapDomainError(err error) (int, string, string, bool) {
 	switch {
-	case errors.Is(err, user.ErrNotFound), errors.Is(err, refreshtoken.ErrNotFound), errors.Is(err, verificationcode.ErrNotFound), errors.Is(err, url.ErrNotFound):
+	case errors.Is(err, user.ErrNotFound), errors.Is(err, refreshtoken.ErrNotFound), errors.Is(err, verificationcode.ErrNotFound), errors.Is(err, url.ErrNotFound), errors.Is(err, tag.ErrNotFound):
 		return fiber.StatusNotFound, "not_found", err.Error(), true
 
 	case errors.Is(err, user.ErrEmailAlreadyExists), errors.Is(err, user.ErrUsernameAlreadyExists), errors.Is(err, url.ErrShortCodeAlreadyExists):
@@ -43,6 +44,9 @@ func mapDomainError(err error) (int, string, string, bool) {
 
 	case errors.Is(err, url.ErrInvalidOriginalURL):
 		return fiber.StatusBadRequest, "invalid_original_url", err.Error(), true
+
+	case errors.Is(err, tag.ErrInvalidTagName):
+		return fiber.StatusBadRequest, "invalid_tag_name", err.Error(), true
 
 	case errors.Is(err, user.ErrEmailAlreadyVerified):
 		return fiber.StatusBadRequest, "email_already_verified", err.Error(), true

@@ -19,6 +19,7 @@ type Dependencies struct {
 	AuthHandler      *handler.AuthHandler
 	ProfileHandler   *handler.ProfileHandler
 	URLHandler       *handler.URLHandler
+	TagHandler       *handler.TagHandler
 	AnalyticsHandler *handler.AnalyticsHandler
 	AuthMiddleware   *middleware.AuthMiddleware
 }
@@ -33,6 +34,8 @@ func (d Dependencies) validate() {
 		panic(fmt.Errorf("router.Register: ProfileHandler must not be nil"))
 	case d.URLHandler == nil:
 		panic(fmt.Errorf("router.Register: URLHandler must not be nil"))
+	case d.TagHandler == nil:
+		panic(fmt.Errorf("router.Register: TagHandler must not be nil"))
 	case d.AnalyticsHandler == nil:
 		panic(fmt.Errorf("router.Register: AnalyticsHandler must not be nil"))
 	case d.AuthMiddleware == nil:
@@ -77,6 +80,7 @@ func registerV1Routes(app *fiber.App, deps Dependencies) {
 	protected := v1.Group("", deps.AuthMiddleware.Authenticate())
 	registerProfileRoutes(protected, deps.ProfileHandler)
 	registerURLRoutes(protected, deps.URLHandler)
+	registerTagRoutes(protected, deps.TagHandler)
 	registerAnalyticsRoutes(protected, deps.AnalyticsHandler)
 }
 
@@ -102,6 +106,12 @@ func registerURLRoutes(protected fiber.Router, h *handler.URLHandler) {
 	urls.Get("", h.ListURLs)
 	urls.Get("/:id", h.GetURLDetails)
 	urls.Delete("/:id", h.DeleteURL)
+}
+
+func registerTagRoutes(protected fiber.Router, h *handler.TagHandler) {
+	tags := protected.Group("/tags")
+	tags.Post("", h.CreateTag)
+	tags.Get("", h.ListTags)
 }
 
 func registerAnalyticsRoutes(protected fiber.Router, h *handler.AnalyticsHandler) {

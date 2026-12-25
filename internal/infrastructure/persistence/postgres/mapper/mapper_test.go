@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/phamvlap/shortly-api/internal/domain/refreshtoken"
+	"github.com/phamvlap/shortly-api/internal/domain/tag"
 	"github.com/phamvlap/shortly-api/internal/domain/url"
 	"github.com/phamvlap/shortly-api/internal/domain/user"
 	"github.com/phamvlap/shortly-api/internal/domain/verificationcode"
@@ -24,6 +25,9 @@ func TestMappers_NilSafety(t *testing.T) {
 	}
 	if ToVerificationCodeModel(nil) != nil || ToVerificationCodeEntity(nil) != nil {
 		t.Fatal("expected nil for VerificationCode mapper")
+	}
+	if ToTagModel(nil) != nil || ToTagEntity(nil) != nil {
+		t.Fatal("expected nil for Tag mapper")
 	}
 }
 
@@ -116,5 +120,22 @@ func TestVerificationCodeMapper_RoundTrip(t *testing.T) {
 		out.UserID != in.UserID || !out.ExpiresAt.Equal(in.ExpiresAt) ||
 		!out.UsedAt.Equal(*in.UsedAt) || !out.CreatedAt.Equal(in.CreatedAt) || !out.UpdatedAt.Equal(in.UpdatedAt) {
 		t.Fatalf("verification code round-trip mismatch: got %+v, want %+v", out, in)
+	}
+}
+
+func TestTagMapper_RoundTrip(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	in := &tag.Tag{
+		ID:        uuid.New(),
+		UserID:    uuid.New(),
+		Name:      "marketing",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+
+	out := ToTagEntity(ToTagModel(in))
+	if out.ID != in.ID || out.UserID != in.UserID || out.Name != in.Name ||
+		!out.CreatedAt.Equal(in.CreatedAt) || !out.UpdatedAt.Equal(in.UpdatedAt) {
+		t.Fatalf("tag round-trip mismatch: got %+v, want %+v", out, in)
 	}
 }

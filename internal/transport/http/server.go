@@ -19,6 +19,7 @@ func NewServer(
 	authHandler *handler.AuthHandler,
 	profileHandler *handler.ProfileHandler,
 	urlHandler *handler.URLHandler,
+	tagHandler *handler.TagHandler,
 	analyticsHandler *handler.AnalyticsHandler,
 	authMiddleware *middleware.AuthMiddleware,
 ) *fiber.App {
@@ -53,6 +54,7 @@ func NewServer(
 		AuthHandler:      authHandler,
 		ProfileHandler:   profileHandler,
 		URLHandler:       urlHandler,
+		TagHandler:       tagHandler,
 		AnalyticsHandler: analyticsHandler,
 		AuthMiddleware:   authMiddleware,
 	})

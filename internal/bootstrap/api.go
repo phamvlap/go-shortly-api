@@ -16,6 +16,7 @@ import (
 	"github.com/phamvlap/shortly-api/internal/application/auth"
 	"github.com/phamvlap/shortly-api/internal/application/ports"
 	"github.com/phamvlap/shortly-api/internal/application/profile"
+	"github.com/phamvlap/shortly-api/internal/application/tag"
 	"github.com/phamvlap/shortly-api/internal/application/url"
 	"github.com/phamvlap/shortly-api/internal/config"
 	infraauth "github.com/phamvlap/shortly-api/internal/infrastructure/auth"
@@ -62,6 +63,7 @@ type repoDeps struct {
 	verificationCode *repository.VerificationCodeRepository
 	refreshToken     *repository.RefreshTokenRepository
 	url              *repository.URLRepository
+	tag              *repository.TagRepository
 	click            *repository.ClickRepository
 }
 
@@ -117,6 +119,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 	healthHandler := buildHealthHandler(infra)
 	profileHandler := buildProfileHandler(repos)
 	urlHandler := buildURLHandler(cfg, repos, services)
+	tagHandler := buildTagHandler(repos)
 	analyticsHandler := buildAnalyticsHandler(repos)
 
 	app := http.NewServer(
@@ -127,6 +130,7 @@ func NewAPI(cfg *config.Config) (*fiber.App, func(), error) {
 		authHandler,
 		profileHandler,
 		urlHandler,
+		tagHandler,
 		analyticsHandler,
 		middleware.NewAuthMiddleware(services.jwtAuth, repos.user),
 	)
@@ -199,6 +203,7 @@ func initRepositories(db *gorm.DB) *repoDeps {
 		verificationCode: repository.NewVerificationCodeRepository(db),
 		refreshToken:     repository.NewRefreshTokenRepository(db),
 		url:              repository.NewURLRepository(db),
+		tag:              repository.NewTagRepository(db),
 		click:            repository.NewClickRepository(db),
 	}
 }
@@ -334,6 +339,14 @@ func buildURLHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps)
 		url.NewGetURLDetailsUseCase(repos.url),
 		url.NewDeleteURLUseCase(repos.url, services.urlCache),
 		url.NewResolveURLUseCase(repos.url, services.urlCache, clickTracker),
+	)
+}
+
+// buildTagHandler wires tag management use cases into TagHandler.
+func buildTagHandler(repos *repoDeps) *handler.TagHandler {
+	return handler.NewTagHandler(
+		tag.NewGetOrCreateTagUseCase(repos.tag),
+		tag.NewListTagsUseCase(repos.tag),
 	)
 }
 

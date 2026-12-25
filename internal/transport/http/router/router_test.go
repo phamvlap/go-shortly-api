@@ -20,6 +20,7 @@ func validDeps() Dependencies {
 		AuthHandler:      handler.NewAuthHandler(nil, nil, nil, nil, nil, nil, nil),
 		ProfileHandler:   handler.NewProfileHandler(nil),
 		URLHandler:       handler.NewURLHandler("https://short.ly", nil, nil, nil, nil, nil),
+		TagHandler:       handler.NewTagHandler(nil, nil),
 		AnalyticsHandler: handler.NewAnalyticsHandler(nil),
 		AuthMiddleware:   middleware.NewAuthMiddleware(nil, nil),
 	}
@@ -34,6 +35,7 @@ func TestRegister_PanicsOnMissingDependency(t *testing.T) {
 		{name: "nil AuthHandler", mutate: func(d *Dependencies) { d.AuthHandler = nil }},
 		{name: "nil ProfileHandler", mutate: func(d *Dependencies) { d.ProfileHandler = nil }},
 		{name: "nil URLHandler", mutate: func(d *Dependencies) { d.URLHandler = nil }},
+		{name: "nil TagHandler", mutate: func(d *Dependencies) { d.TagHandler = nil }},
 		{name: "nil AnalyticsHandler", mutate: func(d *Dependencies) { d.AnalyticsHandler = nil }},
 		{name: "nil AuthMiddleware", mutate: func(d *Dependencies) { d.AuthMiddleware = nil }},
 	}
@@ -77,6 +79,8 @@ func TestRegister_RoutePrecedenceAndAuthProtection(t *testing.T) {
 			{http.MethodGet, "/api/v1/urls"},
 			{http.MethodGet, "/api/v1/urls/123"},
 			{http.MethodDelete, "/api/v1/urls/123"},
+			{http.MethodPost, "/api/v1/tags"},
+			{http.MethodGet, "/api/v1/tags"},
 			{http.MethodGet, "/api/v1/urls/123/analytics/overview"},
 		}
 

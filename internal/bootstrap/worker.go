@@ -95,6 +95,7 @@ func NewWorker(cfg *config.Config) (*Worker, error) {
 
 	mux := asynq.NewServeMux()
 	mux.HandleFunc(queue.TypeSendRegisterVerificationEmail, emailHandler.HandleSendRegisterVerificationEmailTask)
+	mux.HandleFunc(queue.TypeSendPasswordResetEmail, emailHandler.HandleSendPasswordResetEmailTask)
 	mux.HandleFunc(queue.TypeClickBatch, clickHandler.HandleClickBatchTask)
 	mux.HandleFunc(queue.TypePartitionEnsure, clickHandler.HandlePartitionEnsureTask)
 

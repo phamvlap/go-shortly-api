@@ -73,3 +73,38 @@ func TestProducer_EnqueueRegisterVerificationEmailTask(t *testing.T) {
 		}
 	})
 }
+
+func TestProducer_EnqueuePasswordResetEmailTask(t *testing.T) {
+	mr := miniredis.RunT(t)
+	opt := asynq.RedisClientOpt{Addr: mr.Addr()}
+
+	client := asynq.NewClient(opt)
+	defer client.Close()
+	inspector := asynq.NewInspector(opt)
+	defer inspector.Close()
+
+	producer := NewProducer(client)
+	err := producer.EnqueuePasswordResetEmailTask(context.Background(), ports.PasswordResetEmailPayload{
+		Email: "bob@example.com",
+		Token: "654321",
+	})
+	if err != nil {
+		t.Fatalf("EnqueuePasswordResetEmailTask failed: %v", err)
+	}
+
+	tasks, err := inspector.ListPendingTasks(QueueDefault)
+	if err != nil {
+		t.Fatalf("ListPendingTasks failed: %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].Type != TypeSendPasswordResetEmail {
+		t.Fatalf("unexpected pending tasks: %+v", tasks)
+	}
+
+	var decoded ports.PasswordResetEmailPayload
+	if err := json.Unmarshal(tasks[0].Payload, &decoded); err != nil {
+		t.Fatalf("unmarshal payload failed: %v", err)
+	}
+	if decoded.Email != "bob@example.com" || decoded.Token != "654321" {
+		t.Fatalf("unexpected payload: %+v", decoded)
+	}
+}

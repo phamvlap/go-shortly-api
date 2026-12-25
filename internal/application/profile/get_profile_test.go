@@ -23,6 +23,7 @@ func (r *stubUserRepo) FindByEmailForUpdate(context.Context, string) (*user.User
 	return nil, nil
 }
 func (r *stubUserRepo) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time) error { return nil }
+func (r *stubUserRepo) UpdatePasswordHash(context.Context, uuid.UUID, string) error       { return nil }
 func (r *stubUserRepo) FindByID(context.Context, uuid.UUID) (*user.User, error) {
 	if r.err != nil {
 		return nil, r.err

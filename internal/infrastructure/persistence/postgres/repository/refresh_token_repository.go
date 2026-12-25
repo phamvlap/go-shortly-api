@@ -78,3 +78,10 @@ func (r *RefreshTokenRepository) RevokeByFamilyID(ctx context.Context, familyID 
 		Where("family_id = ? AND revoked_at IS NULL", familyID).
 		Update("revoked_at", revokedAt).Error
 }
+
+func (r *RefreshTokenRepository) RevokeAllByUserID(ctx context.Context, userID uuid.UUID, revokedAt time.Time) error {
+	return dbFromContext(ctx, r.db).WithContext(ctx).
+		Model(&model.RefreshTokenModel{}).
+		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Update("revoked_at", revokedAt).Error
+}

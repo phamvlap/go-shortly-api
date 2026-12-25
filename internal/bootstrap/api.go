@@ -313,6 +313,28 @@ func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps
 		repos.refreshToken,
 		services.opaqueTokenGenerator,
 	)
+	forgotPasswordUseCase := auth.NewForgotPasswordUseCase(
+		repos.txManager,
+		repos.user,
+		repos.verificationCode,
+		services.taskProducer,
+		cfg.App.SecretKey,
+	)
+	verifyResetCodeUseCase := auth.NewVerifyResetCodeUseCase(
+		repos.txManager,
+		repos.user,
+		repos.verificationCode,
+		services.opaqueTokenGenerator,
+		cfg.App.SecretKey,
+	)
+	resetPasswordUseCase := auth.NewResetPasswordUseCase(
+		repos.txManager,
+		repos.user,
+		repos.verificationCode,
+		repos.refreshToken,
+		services.passwordHasher,
+		services.opaqueTokenGenerator,
+	)
 
 	return handler.NewAuthHandler(
 		getStartedUseCase,
@@ -322,6 +344,9 @@ func buildAuthHandler(cfg *config.Config, repos *repoDeps, services *serviceDeps
 		loginUseCase,
 		refreshUseCase,
 		logoutUseCase,
+		forgotPasswordUseCase,
+		verifyResetCodeUseCase,
+		resetPasswordUseCase,
 	), nil
 }
 

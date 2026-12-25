@@ -70,13 +70,20 @@ func (r *stubUserRepo) FindByEmailForUpdate(ctx context.Context, email string) (
 func (r *stubUserRepo) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time) error {
 	return nil
 }
+func (r *stubUserRepo) UpdatePasswordHash(context.Context, uuid.UUID, string) error {
+	return nil
+}
 
 type stubCodeRepo struct {
-	code *verificationcode.VerificationCode
+	code   *verificationcode.VerificationCode
+	byHash *verificationcode.VerificationCode
 }
 
 func (r *stubCodeRepo) Save(_ context.Context, c *verificationcode.VerificationCode) error {
 	r.code = c
+	if c.Purpose == verificationcode.PurposePasswordResetToken {
+		r.byHash = c
+	}
 	return nil
 }
 func (r *stubCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
@@ -84,6 +91,12 @@ func (r *stubCodeRepo) FindLatestByUserIDForUpdate(context.Context, uuid.UUID, v
 		return nil, verificationcode.ErrNotFound
 	}
 	return r.code, nil
+}
+func (r *stubCodeRepo) FindByCodeHashForUpdate(context.Context, string, verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
+	if r.byHash == nil {
+		return nil, verificationcode.ErrNotFound
+	}
+	return r.byHash, nil
 }
 func (r *stubCodeRepo) MarkAsUsed(context.Context, uuid.UUID, time.Time) error { return nil }
 func (r *stubCodeRepo) InvalidatePreviousActiveCodes(context.Context, uuid.UUID, verificationcode.Purpose) error {
@@ -98,6 +111,9 @@ func (h stubHasher) Compare(string, string) error   { return h.compareErr }
 type stubProducer struct{ err error }
 
 func (p stubProducer) EnqueueRegisterVerificationEmailTask(context.Context, ports.RegisterVerificationEmailPayload) error {
+	return p.err
+}
+func (p stubProducer) EnqueuePasswordResetEmailTask(context.Context, ports.PasswordResetEmailPayload) error {
 	return p.err
 }
 
@@ -129,8 +145,9 @@ func (r *stubRTRepo) FindByTokenHashForUpdate(context.Context, []byte) (*refresh
 	}
 	return r.tok, nil
 }
-func (r *stubRTRepo) Revoke(context.Context, uuid.UUID, time.Time) error           { return nil }
-func (r *stubRTRepo) RevokeByFamilyID(context.Context, uuid.UUID, time.Time) error { return nil }
+func (r *stubRTRepo) Revoke(context.Context, uuid.UUID, time.Time) error            { return nil }
+func (r *stubRTRepo) RevokeByFamilyID(context.Context, uuid.UUID, time.Time) error  { return nil }
+func (r *stubRTRepo) RevokeAllByUserID(context.Context, uuid.UUID, time.Time) error { return nil }
 
 func TestAuthHandler_NullBodyDoesNotPanic(t *testing.T) {
 	repo := &stubUserRepo{users: map[string]*user.User{}}
@@ -138,6 +155,7 @@ func TestAuthHandler_NullBodyDoesNotPanic(t *testing.T) {
 		auth.NewGetStartedUseCase(repo),
 		nil, nil, nil, nil, nil,
 		auth.NewLogoutUseCase(nil, nil, nil),
+		nil, nil, nil,
 	)
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
@@ -180,7 +198,7 @@ func TestAuthHandler_GetStartedReturnsNormalizedEmail(t *testing.T) {
 	}
 
 	repo := &stubUserRepo{users: map[string]*user.User{"alice@example.com": existingUser}}
-	authHandler := NewAuthHandler(auth.NewGetStartedUseCase(repo), nil, nil, nil, nil, nil, nil)
+	authHandler := NewAuthHandler(auth.NewGetStartedUseCase(repo), nil, nil, nil, nil, nil, nil, nil, nil, nil)
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	app.Post("/get-started", authHandler.GetStarted)
@@ -258,6 +276,9 @@ func TestAuthHandler_AllEndpoints(t *testing.T) {
 		loginUC,
 		auth.NewRefreshUseCase(stubTxManager{}, rtRepo, userRepo, stubJWT{}, stubOpaque{}, time.Hour),
 		auth.NewLogoutUseCase(stubTxManager{}, rtRepo, stubOpaque{}),
+		auth.NewForgotPasswordUseCase(stubTxManager{}, userRepo, codeRepo, stubProducer{}, secret),
+		auth.NewVerifyResetCodeUseCase(stubTxManager{}, userRepo, codeRepo, stubOpaque{}, secret),
+		auth.NewResetPasswordUseCase(stubTxManager{}, userRepo, codeRepo, rtRepo, stubHasher{}, stubOpaque{}),
 	)
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
@@ -267,6 +288,9 @@ func TestAuthHandler_AllEndpoints(t *testing.T) {
 	app.Post("/login", h.Login)
 	app.Post("/refresh", h.Refresh)
 	app.Post("/logout", h.Logout)
+	app.Post("/forgot-password", h.ForgotPassword)
+	app.Post("/verify-reset-code", h.VerifyResetCode)
+	app.Post("/reset-password", h.ResetPassword)
 
 	postJSON := func(path, body string) *http.Response {
 		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -394,6 +418,43 @@ func TestAuthHandler_AllEndpoints(t *testing.T) {
 		respErr.Body.Close()
 		if respErr.StatusCode != http.StatusInternalServerError {
 			t.Fatalf("expected 500 on repo error, got %d", respErr.StatusCode)
+		}
+	})
+
+	t.Run("Password reset flow: forgot-password 202, verify-reset-code 200, reset-password 200", func(t *testing.T) {
+		respForgot := postJSON("/forgot-password", `{"email":"verified@example.com"}`)
+		defer respForgot.Body.Close()
+		if respForgot.StatusCode != http.StatusAccepted {
+			t.Fatalf("expected 202 on forgot-password, got %d", respForgot.StatusCode)
+		}
+
+		// Seed a known OTP for verified user and verify it.
+		resetOTP, plainOTP, _ := verificationcode.NewVerificationCode(secret, verifiedUser.ID, verificationcode.PurposePasswordReset, 10*time.Minute)
+		codeRepo.code = resetOTP
+
+		respVerify := postJSON("/verify-reset-code", `{"email":"verified@example.com","token":"`+plainOTP+`"}`)
+		defer respVerify.Body.Close()
+		if respVerify.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 on verify-reset-code, got %d", respVerify.StatusCode)
+		}
+		var verifyBody response.VerifyResetCodeResponse
+		if err := json.NewDecoder(respVerify.Body).Decode(&verifyBody); err != nil {
+			t.Fatalf("decode verify-reset-code failed: %v", err)
+		}
+		if verifyBody.ResetToken == "" || verifyBody.ExpiresAt.IsZero() {
+			t.Fatalf("unexpected verify-reset-code body: %+v", verifyBody)
+		}
+
+		respReset := postJSON("/reset-password", `{"reset_token":"`+verifyBody.ResetToken+`","new_password":"NewPassword123!"}`)
+		defer respReset.Body.Close()
+		if respReset.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 on reset-password, got %d", respReset.StatusCode)
+		}
+
+		respBadReset := postJSON("/reset-password", `{"reset_token":"`+verifyBody.ResetToken+`","new_password":"short"}`)
+		respBadReset.Body.Close()
+		if respBadReset.StatusCode != http.StatusBadRequest {
+			t.Fatalf("expected 400 for short new_password, got %d", respBadReset.StatusCode)
 		}
 	})
 }

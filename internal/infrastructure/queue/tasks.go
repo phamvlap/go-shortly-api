@@ -8,6 +8,7 @@ const (
 
 	// Task types
 	TypeSendRegisterVerificationEmail = "email:send_register_verification"
+	TypeSendPasswordResetEmail        = "email:send_password_reset"
 	TypeClickBatch                    = "click:batch"
 	TypePartitionEnsure               = "click:partition_ensure"
 )

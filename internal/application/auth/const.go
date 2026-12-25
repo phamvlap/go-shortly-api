@@ -6,9 +6,11 @@ import (
 )
 
 const (
-	verificationCodeTTL = 10 * time.Minute
-	minPasswordLength   = 8
-	maxPasswordLength   = 72
+	verificationCodeTTL   = 10 * time.Minute
+	passwordResetCodeTTL  = 10 * time.Minute
+	passwordResetTokenTTL = 15 * time.Minute
+	minPasswordLength     = 8
+	maxPasswordLength     = 72
 )
 
 func normalizeEmail(email string) string {

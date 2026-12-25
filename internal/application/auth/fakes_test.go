@@ -33,11 +33,13 @@ type fakeUserRepo struct {
 	findByIDErr      error
 	createErr        error
 	createFn         func(ctx context.Context, entity *user.User) error
-	markVerifiedErr  error
-	lastEmailQueried string
-	findForUpdateHit bool
-	createCalls      int
-	markVerifiedHit  bool
+	markVerifiedErr     error
+	updatePasswordErr   error
+	lastEmailQueried    string
+	findForUpdateHit    bool
+	createCalls         int
+	markVerifiedHit     bool
+	updatedPasswordHash string
 }
 
 func (r *fakeUserRepo) Create(ctx context.Context, entity *user.User) error {
@@ -91,15 +93,26 @@ func (r *fakeUserRepo) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time
 	return r.markVerifiedErr
 }
 
+func (r *fakeUserRepo) UpdatePasswordHash(_ context.Context, _ uuid.UUID, passwordHash string) error {
+	if r.updatePasswordErr != nil {
+		return r.updatePasswordErr
+	}
+	r.updatedPasswordHash = passwordHash
+	return nil
+}
+
 type fakeVerificationCodeRepo struct {
 	saved            *verificationcode.VerificationCode
+	byHash           *verificationcode.VerificationCode
 	saveErr          error
 	findLatestErr    error
+	findByHashErr    error
 	markAsUsedErr    error
 	invalidateErr    error
 	invalidated      bool
 	markAsUsedCalled bool
 	findLatestCalled bool
+	findByHashCalled bool
 }
 
 func (r *fakeVerificationCodeRepo) Save(_ context.Context, entity *verificationcode.VerificationCode) error {
@@ -114,6 +127,20 @@ func (r *fakeVerificationCodeRepo) FindLatestByUserIDForUpdate(context.Context, 
 	r.findLatestCalled = true
 	if r.findLatestErr != nil {
 		return nil, r.findLatestErr
+	}
+	if r.saved == nil {
+		return nil, verificationcode.ErrNotFound
+	}
+	return r.saved, nil
+}
+
+func (r *fakeVerificationCodeRepo) FindByCodeHashForUpdate(context.Context, string, verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
+	r.findByHashCalled = true
+	if r.findByHashErr != nil {
+		return nil, r.findByHashErr
+	}
+	if r.byHash != nil {
+		return r.byHash, nil
 	}
 	if r.saved == nil {
 		return nil, verificationcode.ErrNotFound
@@ -154,8 +181,9 @@ func (h *fakePasswordHasher) Compare(hashedPassword, password string) error {
 }
 
 type fakeTaskProducer struct {
-	err      error
-	enqueued []ports.RegisterVerificationEmailPayload
+	err                   error
+	enqueued              []ports.RegisterVerificationEmailPayload
+	enqueuedPasswordReset []ports.PasswordResetEmailPayload
 }
 
 func (p *fakeTaskProducer) EnqueueRegisterVerificationEmailTask(_ context.Context, payload ports.RegisterVerificationEmailPayload) error {
@@ -163,6 +191,14 @@ func (p *fakeTaskProducer) EnqueueRegisterVerificationEmailTask(_ context.Contex
 		return p.err
 	}
 	p.enqueued = append(p.enqueued, payload)
+	return nil
+}
+
+func (p *fakeTaskProducer) EnqueuePasswordResetEmailTask(_ context.Context, payload ports.PasswordResetEmailPayload) error {
+	if p.err != nil {
+		return p.err
+	}
+	p.enqueuedPasswordReset = append(p.enqueuedPasswordReset, payload)
 	return nil
 }
 
@@ -227,10 +263,13 @@ type fakeRefreshTokenRepo struct {
 	createErr         error
 	revokeErr         error
 	revokeFamilyErr   error
+	revokeAllErr      error
 	revokedID         uuid.UUID
 	revokedCalled     bool
 	revokedFamilyID   uuid.UUID
 	revokedFamilyCall bool
+	revokedAllUserID  uuid.UUID
+	revokedAllCalled  bool
 }
 
 func (r *fakeRefreshTokenRepo) Create(_ context.Context, entity *refreshtoken.RefreshToken) error {
@@ -261,6 +300,12 @@ func (r *fakeRefreshTokenRepo) RevokeByFamilyID(_ context.Context, familyID uuid
 	r.revokedFamilyCall = true
 	r.revokedFamilyID = familyID
 	return r.revokeFamilyErr
+}
+
+func (r *fakeRefreshTokenRepo) RevokeAllByUserID(_ context.Context, userID uuid.UUID, _ time.Time) error {
+	r.revokedAllCalled = true
+	r.revokedAllUserID = userID
+	return r.revokeAllErr
 }
 
 func mustNewVerifiedUser(email string) *user.User {

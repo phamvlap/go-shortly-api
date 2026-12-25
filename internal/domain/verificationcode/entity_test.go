@@ -90,3 +90,22 @@ func TestVerificationCode_IsUsedAndIsExpired(t *testing.T) {
 		t.Fatal("expected IsUsed=true when UsedAt is set")
 	}
 }
+
+func TestNewOpaqueVerificationCode(t *testing.T) {
+	userID := uuid.New()
+	hash := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+	vc, err := NewOpaqueVerificationCode(userID, PurposePasswordResetToken, hash, 15*time.Minute)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if vc.ID == uuid.Nil || vc.ID.Version() != 7 {
+		t.Fatalf("expected UUIDv7 ID, got %v", vc.ID)
+	}
+	if vc.UserID != userID || vc.Purpose != PurposePasswordResetToken || vc.CodeHash != hash {
+		t.Fatalf("unexpected opaque code fields: %+v", vc)
+	}
+	if vc.IsUsed() || vc.IsExpired() {
+		t.Fatalf("expected active unused opaque code: %+v", vc)
+	}
+}

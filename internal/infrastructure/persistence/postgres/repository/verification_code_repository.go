@@ -56,6 +56,23 @@ func (r *VerificationCodeRepository) FindLatestByUserIDForUpdate(ctx context.Con
 	return mapper.ToVerificationCodeEntity(&verificationCodeModel), nil
 }
 
+func (r *VerificationCodeRepository) FindByCodeHashForUpdate(ctx context.Context, codeHash string, purpose verificationcode.Purpose) (*verificationcode.VerificationCode, error) {
+	var verificationCodeModel model.VerificationCodeModel
+
+	err := dbFromContext(ctx, r.db).WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("code_hash = ? AND purpose = ?", codeHash, purpose).
+		First(&verificationCodeModel).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, verificationcode.ErrNotFound
+		}
+		return nil, err
+	}
+
+	return mapper.ToVerificationCodeEntity(&verificationCodeModel), nil
+}
+
 func (r *VerificationCodeRepository) MarkAsUsed(ctx context.Context, codeID uuid.UUID, usedAt time.Time) error {
 	result := dbFromContext(ctx, r.db).
 		Model(&model.VerificationCodeModel{}).

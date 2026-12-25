@@ -56,3 +56,23 @@ func (m *Resend) SendRegistrationVerificationEmail(ctx context.Context, email st
 	_, err := m.client.Emails.SendWithContext(ctx, params)
 	return err
 }
+
+func (m *Resend) SendPasswordResetEmail(ctx context.Context, email string, token string) error {
+	data := verificationEmailData{
+		Token: token,
+	}
+
+	var htmlBody bytes.Buffer
+	if err := m.emailTemplate.ExecuteTemplate(&htmlBody, "password_reset.html", data); err != nil {
+		return err
+	}
+
+	params := &resend.SendEmailRequest{
+		From:    m.fromEmail,
+		To:      []string{email},
+		Subject: "Reset your password",
+		Html:    htmlBody.String(),
+	}
+	_, err := m.client.Emails.SendWithContext(ctx, params)
+	return err
+}

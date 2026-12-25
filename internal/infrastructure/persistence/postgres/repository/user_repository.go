@@ -107,3 +107,17 @@ func (r *UserRepository) MarkEmailAsVerified(ctx context.Context, userID uuid.UU
 	}
 	return nil
 }
+
+func (r *UserRepository) UpdatePasswordHash(ctx context.Context, userID uuid.UUID, passwordHash string) error {
+	result := dbFromContext(ctx, r.db).WithContext(ctx).
+		Model(&model.UserModel{}).
+		Where("id = ?", userID).
+		Update("password", passwordHash)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return user.ErrNotFound
+	}
+	return nil
+}

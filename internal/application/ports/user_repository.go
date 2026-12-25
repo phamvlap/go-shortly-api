@@ -15,4 +15,5 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*user.User, error)
 	FindByEmailForUpdate(ctx context.Context, email string) (*user.User, error)
 	MarkEmailAsVerified(ctx context.Context, userID uuid.UUID, verifiedAt time.Time) error
+	UpdatePasswordHash(ctx context.Context, userID uuid.UUID, passwordHash string) error
 }

@@ -16,8 +16,9 @@ import (
 type Purpose string
 
 const (
-	PurposeEmailVerification Purpose = "email_verification"
-	PurposePasswordReset     Purpose = "password_reset"
+	PurposeEmailVerification  Purpose = "email_verification"
+	PurposePasswordReset      Purpose = "password_reset"
+	PurposePasswordResetToken Purpose = "password_reset_token"
 )
 
 type VerificationCode struct {
@@ -86,4 +87,25 @@ func NewVerificationCode(secret []byte, userID uuid.UUID, purpose Purpose, expir
 		CreatedAt: now,
 		UpdatedAt: now,
 	}, code, nil
+}
+
+// NewOpaqueVerificationCode creates a VerificationCode backed by a pre-hashed
+// opaque token (e.g., 64-char hex SHA-256 digest) for post-verification flows.
+func NewOpaqueVerificationCode(userID uuid.UUID, purpose Purpose, codeHash string, expiresIn time.Duration) (*VerificationCode, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	return &VerificationCode{
+		ID:        id,
+		CodeHash:  codeHash,
+		Purpose:   purpose,
+		ExpiresAt: now.Add(expiresIn),
+		UsedAt:    nil,
+		UserID:    userID,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}, nil
 }

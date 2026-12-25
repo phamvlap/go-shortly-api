@@ -15,6 +15,9 @@ type AuthHandler struct {
 	loginUseCase              *auth.LoginUseCase
 	refreshUseCase            *auth.RefreshUseCase
 	logoutUseCase             *auth.LogoutUseCase
+	forgotPasswordUseCase     *auth.ForgotPasswordUseCase
+	verifyResetCodeUseCase    *auth.VerifyResetCodeUseCase
+	resetPasswordUseCase      *auth.ResetPasswordUseCase
 }
 
 func NewAuthHandler(
@@ -25,6 +28,9 @@ func NewAuthHandler(
 	loginUseCase *auth.LoginUseCase,
 	refreshUseCase *auth.RefreshUseCase,
 	logoutUseCase *auth.LogoutUseCase,
+	forgotPasswordUseCase *auth.ForgotPasswordUseCase,
+	verifyResetCodeUseCase *auth.VerifyResetCodeUseCase,
+	resetPasswordUseCase *auth.ResetPasswordUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
 		getStartedUseCase:         getStartedUseCase,
@@ -34,6 +40,9 @@ func NewAuthHandler(
 		loginUseCase:              loginUseCase,
 		refreshUseCase:            refreshUseCase,
 		logoutUseCase:             logoutUseCase,
+		forgotPasswordUseCase:     forgotPasswordUseCase,
+		verifyResetCodeUseCase:    verifyResetCodeUseCase,
+		resetPasswordUseCase:      resetPasswordUseCase,
 	}
 }
 
@@ -256,4 +265,89 @@ func (h *AuthHandler) Logout(c fiber.Ctx) error {
 	}
 
 	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// @Summary		Request password reset code
+// @Description	Send a 6-digit password reset verification code to the user's email if an active verified account exists
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			forgotPasswordRequest	body		request.ForgotPasswordRequest	true	"Forgot Password Request"
+// @Success		202						{object}	response.ForgotPasswordResponse
+// @Failure		400						{object}	response.ErrorResponse
+// @Failure		500						{object}	response.ErrorResponse
+// @Router			/api/v1/auth/forgot-password [post]
+func (h *AuthHandler) ForgotPassword(c fiber.Ctx) error {
+	var body request.ForgotPasswordRequest
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	if err := h.forgotPasswordUseCase.Execute(c.Context(), auth.ForgotPasswordInput{
+		Email: body.Email,
+	}); err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusAccepted).JSON(response.ForgotPasswordResponse{
+		Message: "If an account exists for this email, a password reset code has been sent.",
+	})
+}
+
+// @Summary		Verify password reset code
+// @Description	Verify the 6-digit password reset code and issue a short-lived reset token
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			verifyResetCodeRequest	body		request.VerifyResetCodeRequest	true	"Verify Reset Code Request"
+// @Success		200						{object}	response.VerifyResetCodeResponse
+// @Failure		400						{object}	response.ErrorResponse
+// @Failure		500						{object}	response.ErrorResponse
+// @Router			/api/v1/auth/verify-reset-code [post]
+func (h *AuthHandler) VerifyResetCode(c fiber.Ctx) error {
+	var body request.VerifyResetCodeRequest
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	resetToken, expiresAt, err := h.verifyResetCodeUseCase.Execute(c.Context(), auth.VerifyResetCodeInput{
+		Email: body.Email,
+		Token: body.Token,
+	})
+	if err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.VerifyResetCodeResponse{
+		ResetToken: resetToken,
+		ExpiresAt:  expiresAt,
+	})
+}
+
+// @Summary		Reset password
+// @Description	Reset user password using a verified reset token and revoke all active refresh tokens
+// @Tags			Auth
+// @Accept			json
+// @Produce		json
+// @Param			resetPasswordRequest	body		request.ResetPasswordRequest	true	"Reset Password Request"
+// @Success		200						{object}	response.ResetPasswordResponse
+// @Failure		400						{object}	response.ErrorResponse
+// @Failure		500						{object}	response.ErrorResponse
+// @Router			/api/v1/auth/reset-password [post]
+func (h *AuthHandler) ResetPassword(c fiber.Ctx) error {
+	var body request.ResetPasswordRequest
+	if err := c.Bind().Body(&body); err != nil {
+		return err
+	}
+
+	if err := h.resetPasswordUseCase.Execute(c.Context(), auth.ResetPasswordInput{
+		ResetToken:  body.ResetToken,
+		NewPassword: body.NewPassword,
+	}); err != nil {
+		return err
+	}
+
+	return c.Status(fiber.StatusOK).JSON(response.ResetPasswordResponse{
+		Message: "Password has been reset successfully.",
+	})
 }

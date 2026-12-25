@@ -47,6 +47,9 @@ func (s *stubUserRepository) FindByEmailForUpdate(context.Context, string) (*use
 func (s *stubUserRepository) MarkEmailAsVerified(context.Context, uuid.UUID, time.Time) error {
 	return nil
 }
+func (s *stubUserRepository) UpdatePasswordHash(context.Context, uuid.UUID, string) error {
+	return nil
+}
 
 func TestAuthMiddleware_UserStatusEnforcement(t *testing.T) {
 	now := time.Now().UTC()

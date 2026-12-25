@@ -26,6 +26,14 @@ func (m *spyMailer) SendRegistrationVerificationEmail(ctx context.Context, toEma
 	return m.returnErr
 }
 
+func (m *spyMailer) SendPasswordResetEmail(ctx context.Context, toEmail string, token string) error {
+	m.called = true
+	m.gotCtx = ctx
+	m.gotEmail = toEmail
+	m.gotToken = token
+	return m.returnErr
+}
+
 func TestEmailHandler_HandleSendRegisterVerificationEmailTask(t *testing.T) {
 	t.Run("unmarshals payload and invokes mailer with context", func(t *testing.T) {
 		m := &spyMailer{}
@@ -70,6 +78,36 @@ func TestEmailHandler_HandleSendRegisterVerificationEmailTask(t *testing.T) {
 
 		if err := h.HandleSendRegisterVerificationEmailTask(context.Background(), task); !errors.Is(err, sendErr) {
 			t.Fatalf("expected %v, got %v", sendErr, err)
+		}
+	})
+}
+
+func TestEmailHandler_HandleSendPasswordResetEmailTask(t *testing.T) {
+	t.Run("unmarshals payload and invokes mailer", func(t *testing.T) {
+		m := &spyMailer{}
+		h := NewEmailHandler(m)
+
+		raw, _ := json.Marshal(ports.PasswordResetEmailPayload{
+			Email: "bob@example.com",
+			Token: "987654",
+		})
+		task := asynq.NewTask("email:send_password_reset", raw)
+
+		if err := h.HandleSendPasswordResetEmailTask(context.Background(), task); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !m.called || m.gotEmail != "bob@example.com" || m.gotToken != "987654" {
+			t.Fatalf("unexpected mailer invocation: %+v", m)
+		}
+	})
+
+	t.Run("returns unmarshal error on invalid JSON", func(t *testing.T) {
+		m := &spyMailer{}
+		h := NewEmailHandler(m)
+
+		task := asynq.NewTask("email:send_password_reset", []byte("{bad"))
+		if err := h.HandleSendPasswordResetEmailTask(context.Background(), task); err == nil || m.called {
+			t.Fatalf("expected unmarshal error without mailer call")
 		}
 	})
 }
